@@ -48,7 +48,8 @@ export interface PostOptions {
  * comments, each tagged with the marker and titled "part N of M". Earlier galleries
  * are hidden only after the last part is posted. If a part fails the error is thrown
  * at once: the parts already up stay visible, as does the previous gallery, and the
- * next successful run hides them all.
+ * next successful run hides them all. The failing part may be up too, with broken
+ * images: once one file has uploaded, `gh` posts the comment before it exits non-zero.
  *
  * When a base render is present its PNGs are already in `outputDir`, so they are
  * attached alongside the head ones and the gallery gains a Before column.
@@ -64,6 +65,8 @@ export function postScreenshotComment(captured: CapturedStory[], options: PostOp
 
   const bodyPath = `${options.outputDir}/comment-body.md`;
   const parts = splitGallery(rows, baseStatus);
+  // Posting nothing supersedes nothing: leave the previous gallery visible.
+  if (parts.length === 0) return;
   for (const [index, partRows] of parts.entries()) {
     const part = { number: index + 1, total: parts.length };
     const isLast = part.number === part.total;

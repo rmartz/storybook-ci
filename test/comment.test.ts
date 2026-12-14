@@ -26,6 +26,8 @@ let outputDir: string;
 let prComments: PostedComment[];
 /** Makes the nth `gh pr comment` of a run fail; null when every call succeeds. */
 let failOnCall: number | null;
+/** Whether the failing call still posts, as `gh` does once a file has uploaded. */
+let postsBeforeFailing: boolean;
 let commentCalls: number;
 
 function valuesOf(args: string[], flag: string): string[] {
@@ -36,7 +38,8 @@ function valuesOf(args: string[], flag: string): string[] {
 function fakeGh(_command: string, args: string[]): string {
   if (args[0] === 'pr') {
     commentCalls += 1;
-    if (commentCalls === failOnCall) throw new Error('gh failed');
+    const fails = commentCalls === failOnCall;
+    if (fails && !postsBeforeFailing) throw new Error('gh failed');
     const attached = valuesOf(args, '--attach').map((value) => value.split('#')[0] ?? '');
     if (attached.length > MAX_ATTACHMENTS)
       throw new Error('`--attach` accepts at most 50 values per command');
@@ -47,6 +50,7 @@ function fakeGh(_command: string, args: string[]): string {
       isMinimized: false,
       attached,
     });
+    if (fails) throw new Error('gh failed');
     return '';
   }
   if (args.some((arg) => arg.includes('minimizeComment'))) {
@@ -106,6 +110,7 @@ beforeEach(() => {
   outputDir = mkdtempSync(join(tmpdir(), 'sb-comment-'));
   prComments = [];
   failOnCall = null;
+  postsBeforeFailing = false;
   execFileSync.mockReset().mockImplementation(fakeGh);
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
 });
@@ -150,6 +155,12 @@ describe('postScreenshotComment — the attachment limit', () => {
 });
 
 describe('postScreenshotComment — superseding earlier galleries', () => {
+  it('leaves the last gallery visible when there is nothing to post', () => {
+    run(10);
+    run(0);
+    expect(attachedCounts(visible())).toEqual([10]);
+  });
+
   it('keeps every comment of a split gallery visible', () => {
     run(120);
     expect(attachedCounts(visible())).toEqual([50, 50, 20]);
@@ -169,6 +180,12 @@ describe('postScreenshotComment — superseding earlier galleries', () => {
 });
 
 describe('postScreenshotComment — a failure partway through', () => {
+  // classifyGhFailure reads only stderr, which execFileSync captures only when piped.
+  it("pipes gh's stderr so the caller can classify the failure", () => {
+    run(1);
+    expect(execFileSync.mock.calls[0]?.[2]).toMatchObject({ stdio: ['ignore', 'inherit', 'pipe'] });
+  });
+
   it('throws, stops, and hides nothing', () => {
     run(10);
     failOnCall = 2;
@@ -177,10 +194,12 @@ describe('postScreenshotComment — a failure partway through', () => {
     expect(commentCalls).toBe(2);
   });
 
-  it('is cleaned up by the next run that succeeds', () => {
+  it('is cleaned up by the next run that succeeds, even a part posted as it failed', () => {
     run(10);
-    failOnCall = 3;
+    failOnCall = 2;
+    postsBeforeFailing = true;
     expect(() => run(120)).toThrow('gh failed');
+    expect(attachedCounts(visible())).toEqual([10, 50, 50]);
     failOnCall = null;
     run(60);
     expect(attachedCounts(visible())).toEqual([50, 10]);

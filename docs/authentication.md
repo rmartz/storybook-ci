@@ -99,7 +99,8 @@ use a PR that actually touches a story file or a co-located component.
 ## Expiring PAT — a warning on the gallery
 
 Once the PAT is within `pat-expiry-warning-days` of expiry (default **14**), the
-gallery comment (the last one, if the gallery is split) carries a footer naming the date:
+gallery comment (the last one, if the gallery is split) carries a footer naming the
+date:
 
 > ⚠️ The `STORYBOOK_SCREENSHOT_PAT` secret expires in **9 days** (2026-10-01).
 > Rotate it to keep this gallery posting — see docs/authentication.md.

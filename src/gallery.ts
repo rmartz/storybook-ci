@@ -70,7 +70,7 @@ const NOT_CAPTURED = '_not captured_';
 
 /**
  * Filename + alt text for one captured story. Both sides land in the same output
- * dir (so `gh --attach` can run once, from one cwd), so the base side carries a
+ * dir (so every `gh --attach` call runs from one cwd), so the base side carries a
  * prefix to keep the two PNGs of a story distinct.
  */
 export function renderedStory(story: StoryIndexEntry, side: GallerySide): RenderedStory {

@@ -55,10 +55,11 @@ interface CommentsPage {
 
 /**
  * Hide every earlier gallery as outdated, so a PR shows one expanded gallery (the
- * `posted` comments this run added) and the history stays a click away. Best-effort: the new gallery is already posted,
- * so a failure here is logged and never fails the job. `gh` authenticates with
- * the same PAT that posted the gallery (via `GH_TOKEN`), which is what makes
- * `viewerDidAuthor` pick out the bot's own comments.
+ * `posted` comments this run added) and the history stays a click away.
+ * Best-effort: the new gallery is already posted, so a failure here is logged and
+ * never fails the job. `gh` authenticates with the same PAT that posted the gallery
+ * (via `GH_TOKEN`), which is what makes `viewerDidAuthor` pick out the bot's own
+ * comments.
  */
 export function hideStaleGalleries(
   repo: string,
