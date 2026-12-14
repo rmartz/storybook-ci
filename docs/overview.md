@@ -74,9 +74,9 @@ failure (rate limit, outage) still fails — see
 Every gallery comment leads with the `comment-marker`. After posting a new
 gallery, the job lists the PR's comments and minimizes, as **outdated**, every
 comment of an earlier gallery: one that the PAT's own account posted and that
-_starts_ with the marker. Someone else's comment, or one that merely quotes the marker, is never hidden. Hiding is
-best-effort: if it fails the job logs a warning and still succeeds, since the new
-gallery is already up.
+_starts_ with the marker. Someone else's comment, or one that merely quotes the
+marker, is never hidden. Hiding is best-effort: if it fails the job logs a
+warning and still succeeds, since the new gallery is already up.
 
 The gallery is not edited in place. `gh pr comment --edit-last` targets the PAT
 owner's latest comment of any kind, so it could overwrite a human comment, and a

@@ -27,10 +27,9 @@ const REJECTED_TOKEN =
   /HTTP 40[13]|Bad credentials|Resource not accessible|required scopes?|needs the "[^"]*" scope/i;
 
 /**
- * Classify a failed `gh` call by what gh wrote to stderr. It takes the thrown
- * error rather than a string so that no caller can pass the error's message, whose
- * command line carries story names ("User Scope", "Rate Limit") in `--attach`
- * arguments. A rate limit is checked first: GitHub reports it as an HTTP 403 too,
+ * Classify a failed `gh` call by what gh wrote to stderr. Pass the thrown error,
+ * not its message: the message's command line carries story names ("User Scope",
+ * "Rate Limit") in `--attach` arguments, so a string is never matched. A rate limit is checked first: GitHub reports it as an HTTP 403 too,
  * and it is a transient quota problem, not a bad token. Any other 401/403 — bad
  * credentials, a missing scope or permission — is the token being rejected.
  * Everything else (a 5xx, a GraphQL error, the network, a command gh refused to
