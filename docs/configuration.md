@@ -82,7 +82,7 @@ Folding the install into `build-command` instead would work but pays an uncached
 | `capture-deadline-ms`     | `240000`                             | Per-render fail-not-cancel budget (keep below the job timeout).              |
 | `timeout-minutes`         | `8`                                  | Backstop job timeout when `capture-base` is off.                             |
 | `base-timeout-minutes`    | `14`                                 | Backstop job timeout used instead when `capture-base` is on.                 |
-| `comment-marker`          | `<!-- storybook-screenshots-bot -->` | Tags each gallery so earlier ones are hidden when a new one posts.           |
+| `comment-marker`          | `<!-- storybook-screenshots-bot -->` | Tags each gallery comment so earlier ones are hidden when a new one posts.   |
 | `gh-version`              | `2.99.0`                             | Exact `gh` version to install for `--attach` support.                        |
 | `pat-expiry-warning-days` | `14`                                 | Warn on the gallery when the PAT expires within this many days.              |
 
@@ -117,7 +117,9 @@ Three things to know:
   (default `8`) applies only to an After-only run. A consumer that raises
   `capture-deadline-ms` must raise `base-timeout-minutes` too — keep it above **twice**
   `capture-deadline-ms` plus both builds, so a slow render still _fails_ (routed
-  to fix-review) instead of hitting the job timeout and being _cancelled_.
+  to fix-review) instead of hitting the job timeout and being _cancelled_. Uploading
+  the images comes on top of the capture deadlines, so leave room for it when a PR can
+  change hundreds of stories.
 
 ## Secret
 

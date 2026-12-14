@@ -59,33 +59,63 @@ describe('buildAdvisoryBody — quoted GitHub error', () => {
   });
 });
 
+/** What `execFileSync` throws: the command line in the message, gh's words in stderr. */
+function ghError(stderr: string, args = 'api -i user'): Error {
+  return Object.assign(new Error(`Command failed: gh ${args}\n${stderr}`), { stderr });
+}
+
 describe('classifyGhFailure', () => {
-  it('recognizes GraphQL, REST, and secondary rate limits', () => {
-    expect(classifyGhFailure('GraphQL: API rate limit already exceeded for user ID 1032849.')).toBe(
-      'rate-limited',
-    );
-    expect(classifyGhFailure('HTTP 403: API rate limit exceeded for user ID 1.')).toBe(
-      'rate-limited',
-    );
-    expect(classifyGhFailure('HTTP 403: You have exceeded a secondary rate limit.')).toBe(
-      'rate-limited',
-    );
+  it('recognizes GraphQL, REST, upload, and secondary rate limits', () => {
+    for (const stderr of [
+      'GraphQL: API rate limit already exceeded for user ID 1032849.',
+      'HTTP 403: API rate limit exceeded for user ID 1.',
+      'HTTP 403: You have exceeded a secondary rate limit.',
+      'could not upload a.png: rate limited; retry after 60 seconds',
+    ])
+      expect(classifyGhFailure(ghError(stderr))).toBe('rate-limited');
   });
 
-  it('treats bad credentials and missing permissions as a rejected token', () => {
-    expect(classifyGhFailure('HTTP 401: Bad credentials (https://api.github.com/user)')).toBe(
-      'rejected',
-    );
-    expect(classifyGhFailure('HTTP 403: Resource not accessible by personal access token')).toBe(
-      'rejected',
-    );
+  it('treats bad credentials and missing permissions or scopes as a rejected token', () => {
+    for (const stderr of [
+      'HTTP 401: Bad credentials (https://api.github.com/user)',
+      'HTTP 403: Resource not accessible by personal access token',
+      'GraphQL: Your token has not been granted the required scopes to execute this query.',
+      'This API operation needs the "repo" scope. To request it, run:  gh auth refresh -s repo',
+    ])
+      expect(classifyGhFailure(ghError(stderr))).toBe('rejected');
   });
 
   it('treats anything else as GitHub failing, not the token', () => {
-    expect(classifyGhFailure('HTTP 502: Bad Gateway')).toBe('github-error');
-    expect(classifyGhFailure('GraphQL: Something went wrong while executing your query.')).toBe(
+    for (const stderr of [
+      'HTTP 502: Bad Gateway',
+      'GraphQL: Something went wrong while executing your query.',
+      'error connecting to api.github.com',
+    ])
+      expect(classifyGhFailure(ghError(stderr))).toBe('github-error');
+  });
+});
+
+describe('classifyGhFailure — story names', () => {
+  const args = (alt: string) => `pr comment 692 --attach nav-drawer--x.png#Nav/Drawer — ${alt}`;
+
+  // Seen in the wild: a "User Scope" story turned this error into an invalid-token advisory.
+  it('ignores a story name in the command line that reads like a token or quota error', () => {
+    const stderr = '`--attach` accepts at most 50 values per command';
+    for (const alt of ['User Scope Empty', 'Rate Limit Banner', 'HTTP 403', 'Bad credentials'])
+      expect(classifyGhFailure(ghError(stderr, args(alt)))).toBe('github-error');
+  });
+
+  it('ignores the command line when gh said nothing on stderr', () => {
+    expect(classifyGhFailure(ghError('', args('User Scope Empty')))).toBe('github-error');
+    expect(classifyGhFailure(new Error(`Command failed: gh ${args('Rate Limit')}`))).toBe(
       'github-error',
     );
-    expect(classifyGhFailure('error connecting to api.github.com')).toBe('github-error');
+  });
+
+  it('ignores a story name in the filename gh quotes back', () => {
+    for (const file of ['before-nav--user-scope.png', 'nav--rate-limit.png', 'nav--http-403.png'])
+      expect(classifyGhFailure(ghError(`failed to upload ${file}: HTTP 502: Bad Gateway`))).toBe(
+        'github-error',
+      );
   });
 });

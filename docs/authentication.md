@@ -99,7 +99,7 @@ use a PR that actually touches a story file or a co-located component.
 ## Expiring PAT — a warning on the gallery
 
 Once the PAT is within `pat-expiry-warning-days` of expiry (default **14**), the
-gallery comment carries a footer naming the date:
+gallery comment (the last one, if the gallery is split) carries a footer naming the date:
 
 > ⚠️ The `STORYBOOK_SCREENSHOT_PAT` secret expires in **9 days** (2026-10-01).
 > Rotate it to keep this gallery posting — see docs/authentication.md.
@@ -149,10 +149,11 @@ flaky dependency:
   upload is GraphQL-heavy, so this can happen mid-job). The job also posts a
   rate-limited advisory saying the token is fine and to re-run once the limit
   resets, so nobody rotates a working PAT.
-- **Anything else** — a 5xx, a GraphQL error, a network failure. No advisory; the
-  error is in the job log.
+- **Anything else** — a 5xx, a GraphQL error, a network failure, a command `gh`
+  itself refuses. No advisory; the error is in the job log.
 
-The failure is classified from `gh`'s stderr: a rate-limit message first (GitHub
+The failure is classified only from `gh`'s stderr, never from the command line, whose
+`--attach` arguments carry story names: a rate-limit message first (GitHub
 reports it as a 403 too), then any other 401/403 as a rejected token, and everything
 else as GitHub failing. Because that matches on GitHub's wording, every advisory
 that came from a GitHub error **quotes the error verbatim** (fenced, truncated at

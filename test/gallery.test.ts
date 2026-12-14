@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildGalleryBody, hasGalleryImages, pairRenders, renderedStory } from '../src/gallery.js';
+import {
+  buildGalleryBody,
+  hasGalleryImages,
+  pairRenders,
+  renderedStory,
+  splitGallery,
+} from '../src/gallery.js';
 import type { GallerySide, RenderedStory } from '../src/gallery.js';
 import type { StoryIndexEntry } from '../src/types.js';
 
@@ -192,6 +198,39 @@ describe('buildGalleryBody PAT-expiry footer', () => {
     expect(buildGalleryBody(single, { ...options, expiryNote: '' })).toBe(
       buildGalleryBody(single, options),
     );
+  });
+});
+
+describe('splitGallery', () => {
+  const ids = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, index) => `${prefix}${index}`);
+  const renders = (names: string[], side: GallerySide) => names.map((id) => rendered(id, side));
+  const sizes = (parts: unknown[][]) => parts.map((part) => part.length);
+
+  it('splits single-column rows only past 50', () => {
+    expect(sizes(splitGallery(pairRenders(renders(ids('a', 50), 'after'), []), 'none'))).toEqual([
+      50,
+    ]);
+    expect(sizes(splitGallery(pairRenders(renders(ids('a', 51), 'after'), []), 'none'))).toEqual([
+      50, 1,
+    ]);
+  });
+
+  it('moves a whole pair to the next comment rather than divide it', () => {
+    // 49 new stories, then a pair: its Before would fit in the first comment, not both.
+    const after = renders([...ids('new', 49), 'pair'], 'after');
+    const parts = splitGallery(pairRenders(after, [rendered('pair', 'before')]), 'ok');
+    expect(sizes(parts)).toEqual([49, 1]);
+    expect(parts[1]?.[0]?.before?.file).toBe('before-pair.png');
+    expect(parts[1]?.[0]?.after?.file).toBe('pair.png');
+  });
+
+  it('ignores base renders the body does not show', () => {
+    const rows = pairRenders(renders(ids('a', 50), 'after'), [
+      ...renders(ids('a', 50), 'before'),
+      ...renders(ids('gone', 60), 'before'),
+    ]);
+    expect(sizes(splitGallery(rows, 'unavailable'))).toEqual([50]);
   });
 });
 

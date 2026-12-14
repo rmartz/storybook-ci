@@ -19,7 +19,8 @@ concerns behind two reusable workflows a consuming repo pins by SHA:
 3. **Per-PR screenshot galleries** — screenshot the stories a PR's changes touch
    and post them as a PR comment whose images are GitHub **user-attachments**
    uploaded by `gh --attach`. Each run posts a fresh gallery and hides the
-   earlier ones as outdated, so one stays expanded. By default (`capture-base`)
+   earlier ones as outdated, so one stays expanded. A gallery of more than 50
+   images is [split over several comments](#galleries-over-50-images-screenshots). By default (`capture-base`)
    the gallery renders the PR base too, Before and After side by side.
 
 The goal is that a repo adopts all three with a handful of caller lines, and the
@@ -79,6 +80,19 @@ gallery is already up.
 The gallery is not edited in place. `gh pr comment --edit-last` targets the PAT
 owner's latest comment of any kind, so it could overwrite a human comment, and a
 review posted in between makes it start a new comment anyway.
+
+## Galleries over 50 images (screenshots)
+
+`gh` accepts at most 50 `--attach` values per command, so a gallery with more
+images than that is posted as several comments, titled `part 1 of 3` and so on.
+A story's Before and After always share a comment. Each part leads with the
+`comment-marker`; a PAT-expiry warning appears once, on the last part.
+
+Earlier galleries are hidden only after the last part is posted, and all of their
+comments are hidden, whether this run needed more comments or fewer. If a part fails to
+post, the run stops there and hides nothing: the parts already up stay visible
+next to the previous gallery, with their titles showing what is missing. The next
+successful run hides both.
 
 ## Best-effort Before render (screenshots)
 

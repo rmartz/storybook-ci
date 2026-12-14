@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-import { buildGalleryBody, pairRenders } from './gallery.js';
+import { buildGalleryBody, pairRenders, rowAttachments, splitGallery } from './gallery.js';
 import { writeRenders } from './renders.js';
 import { hideStaleGalleries } from './stale-galleries.js';
 import type { CapturedStory } from './capture.js';
-import type { BaseRenderStatus, RenderedStory } from './gallery.js';
+import type { BaseRenderStatus, GalleryRow, RenderedStory } from './gallery.js';
 
 export interface PostOptions {
   repo: string;
@@ -44,6 +44,12 @@ export interface PostOptions {
  * `--edit-last` targets the PAT owner's latest comment of any kind, so it would
  * overwrite a human's comment, and a review in between makes it post anew anyway.
  *
+ * `gh` caps the attachments per command, so a large gallery is split over several
+ * comments, each tagged with the marker and titled "part N of M". Earlier galleries
+ * are hidden only after the last part is posted. If a part fails the error is thrown
+ * at once: the parts already up stay visible, as does the previous gallery, and the
+ * next successful run hides them all.
+ *
  * When a base render is present its PNGs are already in `outputDir`, so they are
  * attached alongside the head ones and the gallery gains a Before column.
  *
@@ -57,33 +63,48 @@ export function postScreenshotComment(captured: CapturedStory[], options: PostOp
   const baseStatus = options.baseStatus ?? 'none';
 
   const bodyPath = `${options.outputDir}/comment-body.md`;
-  writeFileSync(
-    bodyPath,
-    buildGalleryBody(rows, {
-      marker: options.marker,
-      headSha: options.headSha,
-      baseStatus,
-      baseComplete: options.baseComplete,
-      headComplete: options.headComplete,
-      expiryNote: options.expiryNote,
-    }),
-    'utf8',
-  );
-
-  const args = ['pr', 'comment', options.prNumber, '--repo', options.repo, '--body-file', bodyPath];
-  // Only attach what the body references: a base render the body is not showing
-  // (status `unavailable`) would otherwise upload PNGs nothing links to.
-  for (const row of rows) {
-    const shown = baseStatus === 'ok' ? [row.before, row.after] : [row.after];
-    for (const story of shown) {
-      if (story !== null && story !== undefined)
-        args.push('--attach', `${story.file}#${story.alt}`);
-    }
+  const parts = splitGallery(rows, baseStatus);
+  for (const [index, partRows] of parts.entries()) {
+    const part = { number: index + 1, total: parts.length };
+    const isLast = part.number === part.total;
+    writeFileSync(
+      bodyPath,
+      buildGalleryBody(partRows, {
+        marker: options.marker,
+        headSha: options.headSha,
+        baseStatus,
+        baseComplete: options.baseComplete,
+        headComplete: options.headComplete,
+        // One warning per gallery, at its end, however many comments it spans.
+        expiryNote: isLast ? options.expiryNote : undefined,
+        part: part.total > 1 ? part : undefined,
+      }),
+      'utf8',
+    );
+    postComment(partRows, baseStatus, bodyPath, options);
+    if (part.total > 1) console.log(`Posted gallery comment ${part.number} of ${part.total}.`);
   }
 
-  // Run gh from outputDir so the `--attach` and body paths are bare filenames.
-  // stderr is piped rather than inherited so a failure's message carries it —
-  // the caller reads it to tell a rate limit apart from a rejected token.
-  execFileSync('gh', args, { cwd: options.outputDir, stdio: ['ignore', 'inherit', 'pipe'] });
-  hideStaleGalleries(options.repo, options.prNumber, options.marker);
+  hideStaleGalleries(options.repo, options.prNumber, options.marker, parts.length);
+}
+
+/** Post one gallery comment, uploading the PNGs its rows show. */
+function postComment(
+  rows: GalleryRow[],
+  baseStatus: BaseRenderStatus,
+  bodyPath: string,
+  options: PostOptions,
+): void {
+  const attachments = rows
+    .flatMap((row) => rowAttachments(row, baseStatus))
+    .flatMap((story) => ['--attach', `${story.file}#${story.alt}`]);
+  const args = ['pr', 'comment', options.prNumber, '--repo', options.repo, '--body-file', bodyPath];
+
+  // Run gh from outputDir so the `--attach` paths are bare filenames. stderr is
+  // piped rather than inherited so a thrown error carries it: the caller reads it to
+  // tell a rate limit apart from a rejected token.
+  execFileSync('gh', [...args, ...attachments], {
+    cwd: options.outputDir,
+    stdio: ['ignore', 'inherit', 'pipe'],
+  });
 }
