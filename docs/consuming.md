@@ -165,7 +165,8 @@ would make our install resolve **your** dependency graph instead of ours, and a
 root `.npmrc` scoping a private registry (`@scope:registry=…` with an auth token
 we are not given) would then fail that install with `ERR_PNPM_FETCH_401` on
 packages we never declared. The install also runs under the pnpm **our**
-`package.json` pins, so your pnpm major cannot break it.
+`package.json` pins, and no later step runs pnpm inside the bundle, so your pnpm
+major cannot break it.
 
 Two consequences for you:
 

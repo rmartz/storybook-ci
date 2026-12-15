@@ -15,6 +15,7 @@ type Step = {
   uses?: string;
   if?: string;
   run?: string;
+  'working-directory'?: string;
   with?: Record<string, string>;
 };
 type Workflow = { jobs: Record<string, { steps: Step[] }> };
@@ -56,5 +57,20 @@ describe('storybook-screenshots.yml consumer store cache', () => {
 
   it('is gated exactly like the install it serves', () => {
     expect(steps[cacheStep()]?.if).toBe(steps[consumerInstall()]?.if);
+  });
+});
+
+describe('storybook-screenshots.yml capture-bundle commands after the consumer pnpm', () => {
+  it("never runs pnpm inside the bundle once the consumer's pnpm is active", () => {
+    // The consumer's pnpm would honour our packageManager pin there, and an
+    // older pnpm major cannot switch itself to it.
+    const bundle = /(\$RUNNER_TEMP|\$\{\{\s*runner\.temp\s*\}\})\/storybook-ci/;
+    const later = steps.slice(consumerPnpm() + 1);
+    const offenders = later.filter((step) => {
+      const run = step.run ?? '';
+      const inBundle = bundle.test(run) || bundle.test(step['working-directory'] ?? '');
+      return inBundle && /\bpnpm\b/.test(run);
+    });
+    expect(offenders.map((step) => step.name)).toEqual([]);
   });
 });

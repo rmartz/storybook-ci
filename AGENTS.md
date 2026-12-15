@@ -60,7 +60,10 @@ Full reference: [docs/configuration.md](docs/configuration.md).
   graph, and a root `.npmrc` scoping a private registry then 401s on packages we
   never declared. Our install also uses the pnpm **our** `package.json` pins, not
   the consumer's. Keep the move, and keep the two `pnpm/action-setup` steps
-  separate. See [docs/consuming.md](docs/consuming.md).
+  separate. Once the consumer's pnpm is set up, never run pnpm inside the bundle
+  (call its `node_modules/.bin` binaries or `dist/` directly): the consumer's pnpm
+  would read our `packageManager` pin, which an older major cannot run.
+  `test/workflow-consumer-cache.test.ts` guards it. See [docs/consuming.md](docs/consuming.md).
 - **Keep the consumer install authenticated.** Both workflows declare
   `packages: read` and set `NODE_AUTH_TOKEN` on every step that installs the
   _consumer's_ dependencies — including the `capture-base` install of the base
