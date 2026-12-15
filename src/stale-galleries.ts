@@ -13,18 +13,23 @@ export interface PrComment {
 }
 
 /**
- * The galleries a newly posted one supersedes: every comment the token's account
- * posted that leads with the gallery marker, except the newest, and not already
- * hidden. `comments` is in the PR's chronological order, so the newest gallery is
- * the one just posted. Leading with the marker (not merely containing it) keeps a
+ * The gallery comments a newly posted gallery supersedes: every comment the token's
+ * account posted that leads with the gallery marker, except the newest `posted`, and
+ * not already hidden. `comments` is in the PR's chronological order, so the newest
+ * `posted` are the ones this run just added, however many comments earlier runs
+ * needed or left behind. Leading with the marker (not merely containing it) keeps a
  * human comment that quotes it from being hidden. Pure, so it is unit-tested.
  */
-export function selectStaleGalleries(comments: PrComment[], marker: string): string[] {
+export function selectStaleGalleries(
+  comments: PrComment[],
+  marker: string,
+  posted: number,
+): string[] {
   const galleries = comments.filter(
     (comment) => comment.viewerDidAuthor && comment.body.startsWith(marker),
   );
   return galleries
-    .slice(0, -1)
+    .slice(0, Math.max(0, galleries.length - posted))
     .filter((comment) => !comment.isMinimized)
     .map((comment) => comment.id);
 }
@@ -49,13 +54,19 @@ interface CommentsPage {
 }
 
 /**
- * Hide every earlier gallery as outdated, so a PR shows one expanded gallery and
- * the history stays a click away. Best-effort: the new gallery is already posted,
- * so a failure here is logged and never fails the job. `gh` authenticates with
- * the same PAT that posted the gallery (via `GH_TOKEN`), which is what makes
- * `viewerDidAuthor` pick out the bot's own comments.
+ * Hide every earlier gallery as outdated, so a PR shows one expanded gallery (the
+ * `posted` comments this run added) and the history stays a click away.
+ * Best-effort: the new gallery is already posted, so a failure here is logged and
+ * never fails the job. `gh` authenticates with the same PAT that posted the gallery
+ * (via `GH_TOKEN`), which is what makes `viewerDidAuthor` pick out the bot's own
+ * comments.
  */
-export function hideStaleGalleries(repo: string, prNumber: string, marker: string): void {
+export function hideStaleGalleries(
+  repo: string,
+  prNumber: string,
+  marker: string,
+  posted: number,
+): void {
   const [owner = '', name = ''] = repo.split('/');
   try {
     const raw = execFileSync(
@@ -78,7 +89,7 @@ export function hideStaleGalleries(repo: string, prNumber: string, marker: strin
     );
     const pages = JSON.parse(raw) as CommentsPage[];
     const comments = pages.flatMap((page) => page.data.repository.pullRequest.comments.nodes);
-    const stale = selectStaleGalleries(comments, marker);
+    const stale = selectStaleGalleries(comments, marker, posted);
     for (const id of stale) {
       execFileSync('gh', ['api', 'graphql', '-f', `query=${MINIMIZE_MUTATION}`, '-F', `id=${id}`], {
         stdio: ['ignore', 'ignore', 'pipe'],

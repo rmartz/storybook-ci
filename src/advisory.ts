@@ -3,6 +3,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { capturedStderr } from './lib/error-message.js';
+
 /**
  * Whether the screenshot PAT can post the gallery. `missing` (no secret) and
  * `invalid` (set but rejected) are misconfiguration: the job posts a non-blocking
@@ -16,16 +18,27 @@ export type PatStatus = 'ok' | 'missing' | 'invalid' | 'rate-limited' | 'unverif
 export type AdvisoryReason = 'missing' | 'invalid' | 'rate-limited';
 
 /**
- * Classify a failed `gh` call by its message (which carries gh's stderr). A rate
- * limit is checked first: GitHub reports it as an HTTP 403 too, and it is a
- * transient quota problem, not a bad token. Any other 401/403 — bad credentials,
- * a missing scope or permission — is the token being rejected. Everything else
- * (a 5xx, a GraphQL error, the network) is GitHub failing. Pure, so it is
- * unit-tested.
+ * A rejected token, in GitHub's and gh's words. gh's upload errors name the file
+ * (`failed to upload before-nav--user-scope.png: …`), so a lone word such as
+ * "scope" could come from a story name. Every alternative contains a space, which a
+ * gallery filename never does (see `renderedStory`).
  */
-export function classifyGhFailure(message: string): 'rate-limited' | 'rejected' | 'github-error' {
-  if (/rate limit/i.test(message)) return 'rate-limited';
-  if (/HTTP 40[13]|Bad credentials|Resource not accessible|scope/i.test(message)) return 'rejected';
+const REJECTED_TOKEN =
+  /HTTP 40[13]|Bad credentials|Resource not accessible|required scopes?|needs the "[^"]*" scope/i;
+
+/**
+ * Classify a failed `gh` call by what gh wrote to stderr. Pass the thrown error,
+ * not its message: the message's command line carries story names ("User Scope",
+ * "Rate Limit") in `--attach` arguments, so a string is never matched. A rate limit is checked first: GitHub reports it as an HTTP 403 too,
+ * and it is a transient quota problem, not a bad token. Any other 401/403 — bad
+ * credentials, a missing scope or permission — is the token being rejected.
+ * Everything else (a 5xx, a GraphQL error, the network, a command gh refused to
+ * run) is not the token's fault. Pure, so it is unit-tested.
+ */
+export function classifyGhFailure(error: unknown): 'rate-limited' | 'rejected' | 'github-error' {
+  const stderr = capturedStderr(error);
+  if (/rate limit/i.test(stderr)) return 'rate-limited';
+  if (REJECTED_TOKEN.test(stderr)) return 'rejected';
   return 'github-error';
 }
 

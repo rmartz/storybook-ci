@@ -1,10 +1,10 @@
 name: Storybook Screenshots (reusable)
 
 # Advisory per-PR screenshot gallery for a consuming repo. Builds the repo's
-# Storybook, screenshots the stories a PR's changes touch, and posts them as one
-# PR comment whose images are GitHub user-attachments uploaded by
-# `gh --attach` (no orphan branch, no cleanup workflow). The consumer caller is
-# ~4 lines:
+# Storybook, screenshots the stories a PR's changes touch, and posts them as a PR
+# comment (several, past 50 images) whose images are GitHub user-attachments
+# uploaded by `gh --attach` (no orphan branch, no cleanup workflow). The consumer
+# caller is ~4 lines:
 #
 #   jobs:
 #     screenshots:

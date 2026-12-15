@@ -58,14 +58,19 @@ export interface GalleryBodyOptions {
    * expiring beyond the warning threshold.
    */
   expiryNote?: string;
+  /** Which comment of a split gallery this is. Unset when one comment holds it all. */
+  part?: { number: number; total: number };
 }
+
+/** The most `--attach` values `gh` accepts in one command. */
+export const MAX_ATTACHMENTS = 50;
 
 const BEFORE_PREFIX = 'before-';
 const NOT_CAPTURED = '_not captured_';
 
 /**
  * Filename + alt text for one captured story. Both sides land in the same output
- * dir (so `gh --attach` can run once, from one cwd), so the base side carries a
+ * dir (so every `gh --attach` call runs from one cwd), so the base side carries a
  * prefix to keep the two PNGs of a story distinct.
  */
 export function renderedStory(story: StoryIndexEntry, side: GallerySide): RenderedStory {
@@ -104,6 +109,38 @@ export function pairRenders(after: RenderedStory[], before: RenderedStory[]): Ga
 }
 
 /**
+ * The PNGs a row shows, and so the ones to attach. A base render the body is not
+ * showing (status `unavailable`) would otherwise upload files nothing links to.
+ */
+export function rowAttachments(row: GalleryRow, baseStatus: BaseRenderStatus): RenderedStory[] {
+  const shown = baseStatus === 'ok' ? [row.before, row.after] : [row.after];
+  return shown.filter((story) => story !== null);
+}
+
+/**
+ * Split the rows over as many comments as `gh`'s attachment limit needs, in order
+ * and filling each one. A row is never divided, so a story's Before and After stay
+ * side by side. Rows with nothing to show are dropped, so no comment is empty.
+ */
+export function splitGallery(rows: GalleryRow[], baseStatus: BaseRenderStatus): GalleryRow[][] {
+  const parts: GalleryRow[][] = [];
+  let attached = 0;
+  for (const row of rows) {
+    const count = rowAttachments(row, baseStatus).length;
+    if (count === 0) continue;
+    const current = parts.at(-1);
+    if (current && attached + count <= MAX_ATTACHMENTS) {
+      current.push(row);
+      attached += count;
+    } else {
+      parts.push([row]);
+      attached = count;
+    }
+  }
+  return parts;
+}
+
+/**
  * Would the gallery show any image at all? Head screenshots always count; base
  * ones only when the body shows the Before column (`ok`). When every head capture
  * failed and no base render is usable, posting would publish an empty table — and
@@ -118,9 +155,10 @@ export function hasGalleryImages(
   return afterCount > 0 || (baseStatus === 'ok' && beforeCount > 0);
 }
 
-/** The PR comment body: one gallery, marker first so earlier ones can be hidden. */
+/** One PR comment's body, marker first so that a later gallery can hide it. */
 export function buildGalleryBody(rows: GalleryRow[], options: GalleryBodyOptions): string {
   const shortSha = options.headSha.slice(0, 7);
+  const part = options.part ? ` (part ${options.part.number} of ${options.part.total})` : '';
   const note =
     options.baseStatus === 'unavailable'
       ? '\n> ⚠️ The base-branch render was unavailable for this run — showing the PR render only.\n'
@@ -133,7 +171,7 @@ export function buildGalleryBody(rows: GalleryRow[], options: GalleryBodyOptions
   const expiry = options.expiryNote ? `${options.expiryNote}\n\n` : '';
 
   return `${options.marker}
-## 📸 Storybook Screenshots
+## 📸 Storybook Screenshots${part}
 ${note}
 ${options.baseStatus === 'ok' ? pairedTable(rows, options) : singleTable(rows)}
 

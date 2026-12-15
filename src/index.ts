@@ -6,7 +6,7 @@
 export { resolveStories } from './resolve-stories.js';
 export { captureStories } from './capture.js';
 export { postScreenshotComment } from './comment.js';
-export { buildGalleryBody, pairRenders, renderedStory } from './gallery.js';
+export { buildGalleryBody, pairRenders, renderedStory, splitGallery } from './gallery.js';
 export type {
   BaseRenderStatus,
   GalleryBodyOptions,

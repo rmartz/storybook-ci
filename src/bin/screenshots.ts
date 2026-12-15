@@ -26,9 +26,10 @@
  *                         its Before column.
  *
  *   screenshots capture   Read the built `index.json`, resolve the changed
- *                         stories, screenshot them, and post/update the PR
- *                         gallery comment via `gh --attach`. When a base render
- *                         is present the gallery shows Before/After side by side.
+ *                         stories, screenshot them, and post the PR gallery via
+ *                         `gh --attach`, split over several comments when it is
+ *                         large. When a base render is present the gallery shows
+ *                         Before/After side by side.
  *
  * All configuration arrives as environment variables (set by the workflow from
  * its inputs), so nothing here is project-specific.
@@ -125,9 +126,8 @@ function patProbe(pat: string): { status: PatStatus; response: string; error: st
     });
     return { status: 'ok', response, error: '' };
   } catch (error) {
-    const message = errorMessage(error);
-    console.error(`preflight: gh api user failed: ${message}`);
-    const failure = classifyGhFailure(message);
+    console.error(`preflight: gh api user failed: ${errorMessage(error)}`);
+    const failure = classifyGhFailure(error);
     const status =
       failure === 'rejected'
         ? 'invalid'
@@ -320,9 +320,8 @@ async function runCapture(): Promise<void> {
       // token (e.g. a missing scope) is misconfiguration: advise, stay green. A rate
       // limit or any other GitHub failure fails the job like a flaky dependency; the
       // rate limit also gets an advisory, so nobody rotates a token that works.
-      const message = errorMessage(error);
-      console.error(`Screenshot upload failed: ${message}`);
-      const failure = classifyGhFailure(message);
+      console.error(`Screenshot upload failed: ${errorMessage(error)}`);
+      const failure = classifyGhFailure(error);
       if (failure === 'rejected') {
         reportMisconfigured('invalid', stderrOf(error));
       } else {
