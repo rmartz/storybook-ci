@@ -165,7 +165,10 @@ would make our install resolve **your** dependency graph instead of ours, and a
 root `.npmrc` scoping a private registry (`@scope:registry=…` with an auth token
 we are not given) would then fail that install with `ERR_PNPM_FETCH_401` on
 packages we never declared. The install also runs under the pnpm **our**
-`package.json` pins, so your pnpm major cannot break it.
+`package.json` pins, so your pnpm major cannot break the install. The one later
+step that runs pnpm inside the bundle, the Playwright browser install, runs with
+**your** pnpm, so a pnpm consumer needs a pnpm that can run our pin (see
+[Upgrading to pnpm 12](#upgrading-to-pnpm-12)).
 
 Two consequences for you:
 
@@ -238,6 +241,14 @@ The `node-version` input of both reusable workflows defaults to `26.x` (it was
 default now builds and tests on Node.js 26. If your repo is not ready for 26,
 pass `node-version: 24.x` explicitly in the caller's `with:` block before moving
 the pin.
+
+## Upgrading to pnpm 12
+
+The capture bundle pins pnpm 12.22.0. The screenshots workflow's Playwright
+browser install runs `pnpm exec` in the bundle with the pnpm **your**
+`packageManager` selects, and pnpm 10 and 11 cannot switch themselves to a pnpm
+12 pin. If you use `package-manager: pnpm`, move your repo to pnpm 12 before
+moving the pin. npm and yarn consumers, and the tests workflow, are unaffected.
 
 ## Upgrading from v1.2.1 or earlier
 
