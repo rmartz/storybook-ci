@@ -360,11 +360,14 @@ jobs:
         env:
           BROWSER: ${{ inputs.browser }}
           CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
+        # Calls the bundle's own binary rather than `pnpm exec`: by now the
+        # consumer's pnpm is active, and running it inside the bundle would make it
+        # honour OUR packageManager pin, which an older pnpm major cannot switch to.
         run: |
           set -euo pipefail
           if [ "$CACHE_HIT" = "true" ]; then sub="install-deps"; else sub="install --with-deps"; fi
           for i in 1 2 3; do
-            if pnpm -C "$RUNNER_TEMP/storybook-ci" exec playwright $sub $BROWSER; then exit 0; fi
+            if "$RUNNER_TEMP/storybook-ci/node_modules/.bin/playwright" $sub $BROWSER; then exit 0; fi
             echo "playwright install failed (attempt $i/3) — retrying in 5s"; sleep 5
           done
           exit 1

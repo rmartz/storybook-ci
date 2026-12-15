@@ -58,3 +58,15 @@ describe('storybook-screenshots.yml consumer store cache', () => {
     expect(steps[cacheStep()]?.if).toBe(steps[consumerInstall()]?.if);
   });
 });
+
+describe('storybook-screenshots.yml capture-bundle commands after the consumer pnpm', () => {
+  it("never runs pnpm inside the bundle once the consumer's pnpm is active", () => {
+    // The consumer's pnpm would honour our packageManager pin there, and an
+    // older pnpm major cannot switch itself to it.
+    const later = steps.slice(consumerPnpm() + 1);
+    const offenders = later.filter((step) =>
+      /pnpm\b[^\n]*\$RUNNER_TEMP\/storybook-ci/.test(step.run ?? ''),
+    );
+    expect(offenders.map((step) => step.name)).toEqual([]);
+  });
+});
