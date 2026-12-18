@@ -229,7 +229,7 @@ describe('buildGalleryBody unchanged summary', () => {
     ];
     const body = buildGalleryBody(changed, { ...options, unchanged });
     expect(body).toContain(
-      '|\n\n<details><summary>3 stories unchanged</summary>\n\n- **Card** — Empty, Full\n- **List** — Long\n\n</details>\n\n<sub>',
+      '|\n\n<details><summary>3 stories unchanged</summary>\n\n- `Card`: `Empty`, `Full`\n- `List`: `Long`\n\n</details>\n\n<sub>',
     );
   });
 
@@ -243,7 +243,11 @@ describe('buildGalleryBody unchanged summary', () => {
   it('keeps a name literal instead of letting GitHub render it', () => {
     const unchanged = [row('b', { title: 'A_b', name: 'With <Icon> @someone #12' })];
     expect(buildGalleryBody(changed, { ...options, unchanged })).toContain(
-      '- **A\\_b** — With &#60;Icon> &#64;someone &#35;12',
+      '- `A_b`: `With <Icon> @someone #12`\n',
+    );
+    const ticked = [row('b', { name: 'Has `ticks`' })];
+    expect(buildGalleryBody(changed, { ...options, unchanged: ticked })).toContain(
+      ': `` Has `ticks` ``\n',
     );
   });
 

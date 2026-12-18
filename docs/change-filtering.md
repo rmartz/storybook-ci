@@ -55,10 +55,10 @@ imported across directories should be aware of colocation's gap and consider
 The resolver picks what to **capture**, and it over-selects on purpose: most
 stories next to a changed component render exactly as before. With `capture-base`
 on, the gallery then compares each story's two PNGs and posts only the ones that
-differ, plus stories added or removed in the PR. The rest are named in one
-collapsed line (only counted, if the list would be too long for a comment). Without
-a usable Before render there is nothing to compare, so
-every captured story is posted.
+differ, plus stories with a single render (added, removed, or not captured on one
+side). The rest are named in one collapsed line (only counted, if the list would be
+too long for a comment). Without a usable Before render there is nothing to compare,
+so every captured story is posted.
 
 The comparison is exact, with no tolerance setting. The same Chromium encodes both
 PNGs on the same runner, so equal pixels are equal bytes. A tolerance would hide real
@@ -70,8 +70,8 @@ CSS animations: a finite one jumps to its end, a looping one to its unanimated s
 Two limits remain:
 
 - A story that differs between identical builds (JavaScript-driven animation, the
-  current time, random data, late-loading content) shows up as changed until the
-  story is made deterministic.
+  current time, random data, late-loading content, a `play` function slower than
+  5 seconds) shows up as changed until the story is made deterministic.
 - Only the `viewport` is captured, so a change below the fold of a tall story counts
   as unchanged. Raise the `viewport` input if your stories are taller.
 

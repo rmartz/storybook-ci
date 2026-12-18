@@ -113,7 +113,7 @@ describe('classifyGhFailure — story names', () => {
   });
 
   it('ignores a story name in the filename gh quotes back', () => {
-    for (const file of ['before-nav--user-scope.png', 'nav--rate-limit.png', 'nav--http-403.png'])
+    for (const file of ['before_nav--user-scope.png', 'nav--rate-limit.png', 'nav--http-403.png'])
       expect(classifyGhFailure(ghError(`failed to upload ${file}: HTTP 502: Bad Gateway`))).toBe(
         'github-error',
       );

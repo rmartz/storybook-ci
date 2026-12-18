@@ -245,21 +245,22 @@ function unchangedSummary(rows: GalleryRow[]): string {
     namesByTitle.set(row.title, [...(namesByTitle.get(row.title) ?? []), row.name]);
   }
   const list = [...namesByTitle]
-    .map(
-      ([title, names]) =>
-        `- **${escapeMarkdown(title)}** — ${names.map(escapeMarkdown).join(', ')}`,
-    )
+    .map(([title, names]) => `- ${codeSpan(title)}: ${names.map(codeSpan).join(', ')}`)
     .join('\n');
   if (list.length > MAX_UNCHANGED_LIST_LENGTH) return `${count}.`;
   // The blank line after <summary> is what makes GitHub render the list as markdown.
   return `<details><summary>${count}</summary>\n\n${list}\n\n</details>`;
 }
 
-/** Keep a story name literal: no HTML tag, mention, issue link or emphasis. */
-function escapeMarkdown(text: string): string {
-  return text
-    .replace(/[&<@#]/g, (char) => `&#${char.charCodeAt(0)};`)
-    .replace(/[\\*_`[\]]/g, '\\$&');
+/**
+ * Keep a story name literal. A code span is the one form in which GitHub links no
+ * mention or issue and renders no HTML or emphasis; it links them even when escaped.
+ */
+function codeSpan(text: string): string {
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longestRun + 1);
+  const padding = longestRun > 0 ? ' ' : '';
+  return `${fence}${padding}${text.replace(/\s+/g, ' ')}${padding}${fence}`;
 }
 
 function singleTable(rows: GalleryRow[]): string {
