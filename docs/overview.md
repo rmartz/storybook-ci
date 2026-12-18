@@ -23,7 +23,8 @@ concerns behind two reusable workflows a consuming repo pins by SHA:
    images is [split over several comments](#galleries-over-50-images-screenshots).
    By default (`capture-base`) the gallery renders the PR base too, Before and
    After side by side, and leaves out the stories that
-   [did not change](change-filtering.md#unchanged-stories-are-left-out).
+   [did not change](change-filtering.md#unchanged-stories-are-left-out). Images are
+   [cropped to their content](configuration.md#cropping).
 
 The goal is that a repo adopts all three with a handful of caller lines, and the
 subtle operational reasoning — concurrency, fail-vs-cancel, deadlines, fork

@@ -76,7 +76,7 @@ Folding the install into `build-command` instead would work but pays an uncached
 | `component-globs`         | `src/**/*.@(ts\|tsx)`                | UI files that gate/resolve (see [change-filtering.md](change-filtering.md)). |
 | `storybook-config-globs`  | `.storybook/**`                      | Files whose change forces a full capture.                                    |
 | `screenshot-resolver`     | `colocation`                         | `colocation` \| `changed-stories-only` \| `all` \| `import-graph`.           |
-| `viewport`                | `1280x720`                           | Capture size (`WIDTHxHEIGHT`).                                               |
+| `viewport`                | `1280x720`                           | Render size (`WIDTHxHEIGHT`); images are then cropped to their content.      |
 | `browser`                 | `chromium`                           | Playwright browser to install/cache.                                         |
 | `capture-base`            | `true`                               | Also render the PR base and post Before/After (see below).                   |
 | `capture-deadline-ms`     | `240000`                             | Per-render fail-not-cancel budget (keep below the job timeout).              |
@@ -85,6 +85,26 @@ Folding the install into `build-command` instead would work but pays an uncached
 | `comment-marker`          | `<!-- storybook-screenshots-bot -->` | Tags each gallery comment so earlier ones are hidden when a new one posts.   |
 | `gh-version`              | `2.99.0`                             | Exact `gh` version to install for `--attach` support.                        |
 | `pat-expiry-warning-days` | `14`                                 | Warn on the gallery when the PAT expires within this many days.              |
+
+## Cropping
+
+Stories render at the full `viewport`, so responsive layouts behave as they would on
+a page of that size. Each image is then cropped to its content plus a 16 px margin, so
+a small component is not a speck in a mostly empty thumbnail. A Before/After pair
+shares one crop, around the content of both, so the two stay aligned and a component
+that only moved still shows it.
+
+An image is cropped only when its whole right and bottom edges are one color, which is
+then the background. A dialog over a plain backdrop is cropped to the dialog, and a
+full-page story on one flat color to what sits on it. With a full-width header or
+footer, or a side panel, a large flat component cannot be told from the page, so the
+image is posted whole. If either side of a pair is posted whole, so is the other. The
+one layout this misreads is a footer and a right-hand panel in the same flat color,
+whose blank parts are trimmed.
+
+A component that stretches to its container keeps the full viewport width and loses
+only the empty space below it. Set a narrower `viewport` if its text is too small in
+the gallery.
 
 ## `capture-base` — the Before/After gallery
 
@@ -121,9 +141,9 @@ Four things to know:
   (default `8`) applies only to an After-only run. A consumer that raises
   `capture-deadline-ms` must raise `base-timeout-minutes` too — keep it above **twice**
   `capture-deadline-ms` plus both builds, so a slow render still _fails_ (routed
-  to fix-review) instead of hitting the job timeout and being _cancelled_. Uploading
-  the images comes on top of the capture deadlines, so leave room for it when a PR can
-  change hundreds of stories.
+  to fix-review) instead of hitting the job timeout and being _cancelled_. Cropping
+  and uploading the images come on top of the capture deadlines, so leave room for them
+  when a PR can change hundreds of stories.
 
 ## Secret
 

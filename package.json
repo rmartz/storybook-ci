@@ -36,6 +36,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/picomatch": "^4.0.3",
+    "@types/pngjs": "^6.0.5",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
     "@vitest/coverage-v8": "^5.1.2",
@@ -51,6 +52,7 @@
   },
   "dependencies": {
     "picomatch": "^4.0.2",
-    "playwright": "^1.66.0"
+    "playwright": "^1.66.0",
+    "pngjs": "^7.0.0"
   }
 }
