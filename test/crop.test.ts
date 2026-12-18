@@ -82,6 +82,10 @@ describe('cropToContent', () => {
     ['banner over half the height', { x: 0, y: 0, width: WIDTH, height: 80 }],
     ['side panel', { x: 150, y: 0, width: 50, height: HEIGHT }],
     ['side panel over half the width', { x: 60, y: 0, width: 140, height: HEIGHT }],
+    // The rectangle is the page here, and what surrounds it is the component.
+    ['header and left panel', { x: 50, y: 20, width: 150, height: 80 }],
+    ['header and right panel', { x: 0, y: 20, width: 150, height: 80 }],
+    ['header and footer', { x: 0, y: 20, width: WIDTH, height: 60 }],
   ])('leaves a story with a flat %s whole', (_name, rect) => {
     const images = [render(rect)];
     expect(cropToContent(images)).toEqual(images);

@@ -126,7 +126,7 @@ function sameFile(a: string, b: string): boolean {
   return readFileSync(a).equals(readFileSync(b));
 }
 
-/** Crop a row's PNGs in place. Cosmetic, so a failure keeps the full screenshots. */
+/** Crop a row's PNGs in place. Cosmetic, so an image that cannot be cropped is posted whole. */
 function cropRow(row: GalleryRow, baseStatus: BaseRenderStatus, outputDir: string): void {
   const paths = rowAttachments(row, baseStatus).map((story) => join(outputDir, story.file));
   try {

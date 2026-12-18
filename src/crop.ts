@@ -64,14 +64,15 @@ function contentBox({ width, height, data }: PNG, background: number): Box | nul
 }
 
 /**
- * The color of the bottom-right corner, if two more corners share it, else `null`. A
- * component in one corner leaves the other three to the page. A header, footer or side
- * panel takes two, and then the page and a large flat component look alike: guessing
- * wrong would trim the component away, so there is no answer.
+ * The color of the right and bottom edges if they are one plain color, else `null`.
+ * Stories start at the top left, so those edges are where the empty page shows. A header,
+ * footer or side panel breaks at least one of them, and then a flat component and the
+ * page look alike: guessing wrong would trim the component away, so there is no answer.
  */
 function backgroundOf({ width, height, data }: PNG): number | null {
   const colorAt = (x: number, y: number) => data.readUInt32LE((y * width + x) * 4);
   const background = colorAt(width - 1, height - 1);
-  const others = [colorAt(0, 0), colorAt(width - 1, 0), colorAt(0, height - 1)];
-  return others.filter((color) => color === background).length >= 2 ? background : null;
+  for (let x = 0; x < width; x += 1) if (colorAt(x, height - 1) !== background) return null;
+  for (let y = 0; y < height; y += 1) if (colorAt(width - 1, y) !== background) return null;
+  return background;
 }

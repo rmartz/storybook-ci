@@ -94,13 +94,13 @@ a small component is not a speck in a mostly empty thumbnail. A Before/After pai
 shares one crop, around the content of both, so the two stay aligned and a component
 that only moved still shows it.
 
-What counts as background is the color of the image's corners:
-
-- **At least three corners match, the bottom-right one included.** That color is
-  trimmed from the edges inward. A dialog over a plain backdrop is cropped to the
-  dialog, and a full-page story on one flat color to what sits on it.
-- **Otherwise the image is posted whole.** A full-width header or footer, or a side
-  panel, takes two corners, and a large flat one cannot be told from the page.
+An image is cropped only when its whole right and bottom edges are one color, which is
+then the background. A dialog over a plain backdrop is cropped to the dialog, and a
+full-page story on one flat color to what sits on it. With a full-width header or
+footer, or a side panel, a large flat component cannot be told from the page, so the
+image is posted whole. If either side of a pair is posted whole, so is the other. The
+one layout this misreads is a footer and a right-hand panel in the same flat color,
+whose blank parts are trimmed.
 
 A component that stretches to its container keeps the full viewport width and loses
 only the empty space below it. Set a narrower `viewport` if its text is too small in
