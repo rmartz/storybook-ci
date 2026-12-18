@@ -70,12 +70,29 @@ describe('cropToContent', () => {
     expect(sizeOf(dark)).toEqual({ width: 62, height: 42 });
   });
 
+  it('crops a component that sits in a corner', () => {
+    const [cropped] = cropToContent([render({ x: 0, y: 0, width: 30, height: 10 })]);
+    expect(sizeOf(cropped)).toEqual({ width: 46, height: 26 });
+  });
+
+  // Trimming any of these would cut into a flat component that looks like the page.
   it.each([
-    ['footer', { x: 0, y: 70, width: WIDTH, height: 30 }, { width: 200, height: 46 }],
-    ['side panel', { x: 150, y: 0, width: 50, height: HEIGHT }, { width: 66, height: 100 }],
-  ])('keeps a plain %s that covers a corner', (_name, rect, size) => {
-    const [cropped] = cropToContent([render(rect)]);
-    expect(sizeOf(cropped)).toEqual(size);
+    ['header', { x: 0, y: 0, width: WIDTH, height: 20 }],
+    ['footer', { x: 0, y: 70, width: WIDTH, height: 30 }],
+    ['banner over half the height', { x: 0, y: 0, width: WIDTH, height: 80 }],
+    ['side panel', { x: 150, y: 0, width: 50, height: HEIGHT }],
+    ['side panel over half the width', { x: 60, y: 0, width: 140, height: HEIGHT }],
+  ])('leaves a story with a flat %s whole', (_name, rect) => {
+    const images = [render(rect)];
+    expect(cropToContent(images)).toEqual(images);
+  });
+
+  it('leaves a pair whole when only one side has a clear background', () => {
+    const images = [
+      render({ x: 50, y: 40, width: 30, height: 10 }),
+      render({ x: 0, y: 70, width: WIDTH, height: 30 }),
+    ];
+    expect(cropToContent(images)).toEqual(images);
   });
 
   it('crops a pair with one blank side to the other', () => {

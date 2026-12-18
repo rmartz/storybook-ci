@@ -70,7 +70,6 @@ CSS animations: a finite one jumps to its end, a looping one to its unanimated s
 Two limits remain:
 
 - A story that differs between identical builds (JavaScript-driven animation, the
-- A story that differs between identical builds (JavaScript-driven animation, the
   current time, random data, late-loading content, a `play` function slower than
   5 seconds) shows up as changed until the story is made deterministic.
 - Only the `viewport` is compared (before [cropping](configuration.md#cropping)), so a

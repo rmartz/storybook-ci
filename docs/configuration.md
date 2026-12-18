@@ -90,11 +90,17 @@ Folding the install into `build-command` instead would work but pays an uncached
 
 Stories render at the full `viewport`, so responsive layouts behave as they would on
 a page of that size. Each image is then cropped to its content plus a 16 px margin, so
-a small component is not a speck in a mostly empty thumbnail. Only the background is
-cut, taken as the most common colour along the image's edge: shadows, dialogs and
-overlays stay, and a story that fills the viewport is posted whole. A Before/After pair
+a small component is not a speck in a mostly empty thumbnail. A Before/After pair
 shares one crop, around the content of both, so the two stay aligned and a component
 that only moved still shows it.
+
+What counts as background is the color of the image's corners:
+
+- **At least three corners match, the bottom-right one included.** That color is
+  trimmed from the edges inward. A dialog over a plain backdrop is cropped to the
+  dialog, and a full-page story on one flat color to what sits on it.
+- **Otherwise the image is posted whole.** A full-width header or footer, or a side
+  panel, takes two corners, and a large flat one cannot be told from the page.
 
 A component that stretches to its container keeps the full viewport width and loses
 only the empty space below it. Set a narrower `viewport` if its text is too small in

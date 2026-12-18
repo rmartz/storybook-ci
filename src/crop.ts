@@ -17,9 +17,8 @@ interface Box {
  * all of them: the Before and After stay aligned and at one scale, and a component that
  * only moved still visibly moves.
  *
- * Only the colour that dominates the image's edge is cut, so shadows, dialogs and overlays survive, and a
- * story that fills the viewport is returned as it is. So are images that cannot share a
- * crop because their sizes differ.
+ * Images are returned as they are when any of them has no clear background, or when
+ * their sizes differ and they cannot share a crop.
  */
 export function cropToContent(images: Buffer[]): Buffer[] {
   const decoded = images.map((image) => PNG.sync.read(image));
@@ -28,7 +27,13 @@ export function cropToContent(images: Buffer[]): Buffer[] {
   const { width, height } = first;
   if (decoded.some((png) => png.width !== width || png.height !== height)) return images;
 
-  const boxes = decoded.map(contentBox).filter((box) => box !== null);
+  const boxes: Box[] = [];
+  for (const png of decoded) {
+    const background = backgroundOf(png);
+    if (background === null) return images;
+    const box = contentBox(png, background);
+    if (box) boxes.push(box);
+  }
   if (boxes.length === 0) return images;
   const left = Math.max(0, Math.min(...boxes.map((box) => box.left)) - CROP_MARGIN);
   const top = Math.max(0, Math.min(...boxes.map((box) => box.top)) - CROP_MARGIN);
@@ -43,10 +48,8 @@ export function cropToContent(images: Buffer[]): Buffer[] {
   });
 }
 
-/** The smallest box holding every pixel that is not background; `null` if all are. */
-function contentBox(png: PNG): Box | null {
-  const { width, height, data } = png;
-  const background = backgroundOf(png);
+/** The smallest box holding every pixel that is not `background`; `null` if all are. */
+function contentBox({ width, height, data }: PNG, background: number): Box | null {
   const box: Box = { left: width, top: height, right: 0, bottom: 0 };
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -61,22 +64,14 @@ function contentBox(png: PNG): Box | null {
 }
 
 /**
- * The most common colour along the image's edge. A single corner would not do: a plain
- * footer or side panel covering it would pass for background and be trimmed away.
+ * The color of the bottom-right corner, if two more corners share it, else `null`. A
+ * component in one corner leaves the other three to the page. A header, footer or side
+ * panel takes two, and then the page and a large flat component look alike: guessing
+ * wrong would trim the component away, so there is no answer.
  */
-function backgroundOf({ width, height, data }: PNG): number | undefined {
-  const counts = new Map<number, number>();
-  const count = (x: number, y: number) => {
-    const colour = data.readUInt32LE((y * width + x) * 4);
-    counts.set(colour, (counts.get(colour) ?? 0) + 1);
-  };
-  for (let x = 0; x < width; x += 1) {
-    count(x, 0);
-    count(x, height - 1);
-  }
-  for (let y = 0; y < height; y += 1) {
-    count(0, y);
-    count(width - 1, y);
-  }
-  return [...counts].sort(([, a], [, b]) => b - a)[0]?.[0];
+function backgroundOf({ width, height, data }: PNG): number | null {
+  const colorAt = (x: number, y: number) => data.readUInt32LE((y * width + x) * 4);
+  const background = colorAt(width - 1, height - 1);
+  const others = [colorAt(0, 0), colorAt(width - 1, 0), colorAt(0, height - 1)];
+  return others.filter((color) => color === background).length >= 2 ? background : null;
 }
