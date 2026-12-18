@@ -6,6 +6,8 @@
  * (asymmetric sets, a failed base render) — is unit-tested rather than only
  * exercised in CI.
  */
+import { createHash } from 'node:crypto';
+
 import type { StoryIndexEntry } from './types.js';
 
 /** Which render a PNG came from. The base render is the "before" side. */
@@ -60,29 +62,49 @@ export interface GalleryBodyOptions {
   expiryNote?: string;
   /** Which comment of a split gallery this is. Unset when one comment holds it all. */
   part?: { number: number; total: number };
+  /** Rows left out because both renders match, summarized under the table. */
+  unchanged?: GalleryRow[];
 }
 
 /** The most `--attach` values `gh` accepts in one command. */
 export const MAX_ATTACHMENTS = 50;
 
-const BEFORE_PREFIX = 'before-';
+/**
+ * Longest list of unchanged stories a comment spells out. GitHub rejects a comment
+ * over 65,536 characters, and a capture of a whole large Storybook could get there
+ * on story names alone; past this the summary gives only the count.
+ */
+export const MAX_UNCHANGED_LIST_LENGTH = 30_000;
+
+const BEFORE_PREFIX = 'before_';
 const NOT_CAPTURED = '_not captured_';
 
 /**
  * Filename + alt text for one captured story. Both sides land in the same output
  * dir (so every `gh --attach` call runs from one cwd), so the base side carries a
- * prefix to keep the two PNGs of a story distinct.
+ * prefix to keep the two PNGs of a story distinct. The underscore in it is what
+ * `fileId` can never produce, so no story's After can land on another's Before.
  */
 export function renderedStory(story: StoryIndexEntry, side: GallerySide): RenderedStory {
-  const safeId = story.id.replace(/[^a-zA-Z0-9-]/g, '-');
   const suffix = side === 'before' ? ' (before)' : '';
   return {
     id: story.id,
     title: story.title,
     name: story.name,
-    file: `${side === 'before' ? BEFORE_PREFIX : ''}${safeId}.png`,
+    file: `${side === 'before' ? BEFORE_PREFIX : ''}${fileId(story.id)}.png`,
     alt: `${story.title} — ${story.name}${suffix}`.replace(/[#\n\r]/g, ' ').trim(),
   };
+}
+
+/**
+ * A filename-safe form of a story id. An id that needed sanitizing also gets a hash,
+ * because ids that differ only in the replaced characters (two titles in a non-Latin
+ * script) would otherwise share a file, and be compared by each other's image.
+ */
+function fileId(id: string): string {
+  const safe = id.replace(/[^a-zA-Z0-9-]/g, '-');
+  if (safe === id) return id;
+  return `${safe}-${createHash('sha256').update(id).digest('hex').slice(0, 8)}`;
 }
 
 /**
@@ -106,6 +128,30 @@ export function pairRenders(after: RenderedStory[], before: RenderedStory[]): Ga
     rows.push({ id: story.id, title: story.title, name: story.name, before: story, after: null });
   }
   return rows;
+}
+
+/**
+ * Separate the rows worth a reviewer's time from those whose two renders match.
+ * Only a row with both sides can be unchanged: a story with one side was added,
+ * removed or not captured, which the gallery must still show. Comparing the images
+ * is the caller's job, to keep this module free of I/O.
+ */
+export function partitionUnchanged(
+  rows: GalleryRow[],
+  baseStatus: BaseRenderStatus,
+  rendersMatch: (before: RenderedStory, after: RenderedStory) => boolean,
+): { changed: GalleryRow[]; unchanged: GalleryRow[] } {
+  const changed: GalleryRow[] = [];
+  const unchanged: GalleryRow[] = [];
+  for (const row of rows) {
+    const isUnchanged =
+      baseStatus === 'ok' &&
+      row.before !== null &&
+      row.after !== null &&
+      rendersMatch(row.before, row.after);
+    (isUnchanged ? unchanged : changed).push(row);
+  }
+  return { changed, unchanged };
 }
 
 /**
@@ -169,13 +215,52 @@ export function buildGalleryBody(rows: GalleryRow[], options: GalleryBodyOptions
       : `<sub>Generated from commit ${shortSha}</sub>`;
   // Blank lines on both sides, or the blockquote absorbs its neighbours.
   const expiry = options.expiryNote ? `${options.expiryNote}\n\n` : '';
+  const unchanged = options.unchanged?.length ? `${unchangedSummary(options.unchanged)}\n\n` : '';
 
   return `${options.marker}
 ## 📸 Storybook Screenshots${part}
 ${note}
-${options.baseStatus === 'ok' ? pairedTable(rows, options) : singleTable(rows)}
+${galleryContent(rows, options)}
 
-${expiry}${footer}`;
+${unchanged}${expiry}${footer}`;
+}
+
+function galleryContent(rows: GalleryRow[], options: GalleryBodyOptions): string {
+  if (rows.length === 0) return noChanges(options);
+  return options.baseStatus === 'ok' ? pairedTable(rows, options) : singleTable(rows);
+}
+
+function noChanges(options: GalleryBodyOptions): string {
+  if (options.baseComplete === false || options.headComplete === false) {
+    return '⚠️ Some stories could not be captured. The others look the same as on the PR base.';
+  }
+  return 'No visual changes: every screenshot is the same as on the PR base.';
+}
+
+/** One line with the count, expanding to the story names grouped by component. */
+function unchangedSummary(rows: GalleryRow[]): string {
+  const count = `${rows.length} ${rows.length === 1 ? 'story' : 'stories'} unchanged`;
+  const namesByTitle = new Map<string, string[]>();
+  for (const row of rows) {
+    namesByTitle.set(row.title, [...(namesByTitle.get(row.title) ?? []), row.name]);
+  }
+  const list = [...namesByTitle]
+    .map(([title, names]) => `- ${codeSpan(title)}: ${names.map(codeSpan).join(', ')}`)
+    .join('\n');
+  if (list.length > MAX_UNCHANGED_LIST_LENGTH) return `${count}.`;
+  // The blank line after <summary> is what makes GitHub render the list as markdown.
+  return `<details><summary>${count}</summary>\n\n${list}\n\n</details>`;
+}
+
+/**
+ * Keep a story name literal. A code span is the one form in which GitHub links no
+ * mention or issue and renders no HTML or emphasis; it links them even when escaped.
+ */
+function codeSpan(text: string): string {
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longestRun + 1);
+  const padding = longestRun > 0 ? ' ' : '';
+  return `${fence}${padding}${text.replace(/\s+/g, ' ')}${padding}${fence}`;
 }
 
 function singleTable(rows: GalleryRow[]): string {

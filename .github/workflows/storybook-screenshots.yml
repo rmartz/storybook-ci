@@ -1,7 +1,8 @@
 name: Storybook Screenshots (reusable)
 
 # Advisory per-PR screenshot gallery for a consuming repo. Builds the repo's
-# Storybook, screenshots the stories a PR's changes touch, and posts them as a PR
+# Storybook, screenshots the stories a PR's changes touch, and posts the ones that
+# look different from the PR base (all of them without capture-base) as a PR
 # comment (several, past 50 images) whose images are GitHub user-attachments
 # uploaded by `gh --attach` (no orphan branch, no cleanup workflow). The consumer
 # caller is ~4 lines:
@@ -67,7 +68,8 @@ on:
         default: chromium
       capture-base:
         description: >-
-          Also render the PR base and post the gallery as Before/After. On by
+          Also render the PR base and post the gallery as Before/After, leaving
+          out stories whose two renders are identical. On by
           default; set false for an After-only gallery. Roughly doubles the job
           (a second install + Storybook build + capture), so base-timeout-minutes
           replaces timeout-minutes while it is on. Best-effort — a base render

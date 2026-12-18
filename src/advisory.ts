@@ -19,7 +19,7 @@ export type AdvisoryReason = 'missing' | 'invalid' | 'rate-limited';
 
 /**
  * A rejected token, in GitHub's and gh's words. gh's upload errors name the file
- * (`failed to upload before-nav--user-scope.png: …`), so a lone word such as
+ * (`failed to upload before_nav--user-scope.png: …`), so a lone word such as
  * "scope" could come from a story name. Every alternative contains a space, which a
  * gallery filename never does (see `renderedStory`).
  */

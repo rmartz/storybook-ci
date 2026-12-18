@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Change filtering
-description: How storybook-ci maps a PR's changed files to the stories that get screenshotted — the resolver modes, the precedence rules, and the residual coverage gap of each mode.
+description: How storybook-ci maps a PR's changed files to the stories that get screenshotted — the resolver modes, the precedence rules, the residual coverage gap of each mode — and how unchanged stories are then left out of the gallery.
 tags: [storybook, ci, screenshots, resolver]
 ---
 
@@ -49,6 +49,31 @@ co-located component edited without its story — without the cost or complexity
 a full dependency graph. Repos with many shared/presentational components that are
 imported across directories should be aware of colocation's gap and consider
 `all` for smaller Storybooks.
+
+## Unchanged stories are left out
+
+The resolver picks what to **capture**, and it over-selects on purpose: most
+stories next to a changed component render exactly as before. With `capture-base`
+on, the gallery then compares each story's two PNGs and posts only the ones that
+differ, plus stories with a single render (added, removed, or not captured on one
+side). The rest are named in one collapsed line (only counted, if the list would be
+too long for a comment). Without a usable Before render there is nothing to compare,
+so every captured story is posted.
+
+The comparison is exact, with no tolerance setting. The same Chromium encodes both
+PNGs on the same runner, so equal pixels are equal bytes. A tolerance would hide real
+changes: a one-character edit can touch fewer pixels than a menu caught
+mid-animation. Noise is removed at the source instead. Every screenshot, in an
+After-only gallery too, waits for the story's `play` function and then settles its
+CSS animations: a finite one jumps to its end, a looping one to its unanimated style.
+
+Two limits remain:
+
+- A story that differs between identical builds (JavaScript-driven animation, the
+  current time, random data, late-loading content, a `play` function slower than
+  5 seconds) shows up as changed until the story is made deterministic.
+- Only the `viewport` is captured, so a change below the fold of a tall story counts
+  as unchanged. Raise the `viewport` input if your stories are taller.
 
 ## `import-graph` is reserved, not yet implemented
 

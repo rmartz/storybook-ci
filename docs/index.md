@@ -16,7 +16,8 @@ Documentation for `storybook-ci`, the fleet's shared Storybook CI, written in
 - [Configuration reference](configuration.md) — every workflow input, its
   default, and what it controls.
 - [Change filtering](change-filtering.md) — how changed files map to the stories
-  that get screenshotted, the resolver modes, and the residual gap of each.
+  that get screenshotted, the resolver modes, the residual gap of each, and how
+  unchanged stories are left out of the gallery.
 - [Authentication](authentication.md) — why screenshot posting needs a user-level
   PAT, the tested minimum permissions for a fine-grained one, and how the secret
   reaches the workflow safely.

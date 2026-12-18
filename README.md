@@ -7,9 +7,9 @@ GitHub Actions workflows a repo pins by SHA:
 - **Storybook tests** — the vitest browser project, plus an optional gating
   `build-storybook`.
 - **Per-PR screenshot galleries** — screenshot the stories a PR's changes touch
-  and post them as a PR comment (several, past 50 images) whose images are GitHub
-  user-attachments uploaded by `gh --attach` (no orphan branch, no cleanup
-  workflow).
+  and post the ones that look different from the PR base as a PR comment (several,
+  past 50 images) whose images are GitHub user-attachments uploaded by
+  `gh --attach` (no orphan branch, no cleanup workflow).
 
 The subtle operational reasoning — concurrency, fail-vs-cancel, deadlines, fork
 exclusion, story-change gating — lives here once, so a consuming repo adopts it

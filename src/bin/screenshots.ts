@@ -29,7 +29,7 @@
  *                         stories, screenshot them, and post the PR gallery via
  *                         `gh --attach`, split over several comments when it is
  *                         large. When a base render is present the gallery shows
- *                         Before/After side by side.
+ *                         Before/After side by side, for changed stories only.
  *
  * All configuration arrives as environment variables (set by the workflow from
  * its inputs), so nothing here is project-specific.
@@ -314,7 +314,9 @@ async function runCapture(): Promise<void> {
         headComplete: isComplete(outcome),
         expiryNote: env('PAT_EXPIRY_NOTE'),
       });
-      console.log(`Published ${outcome.captured.length} screenshot(s).`);
+      console.log(
+        `Posted the gallery for ${outcome.captured.length} captured stor${plural(outcome.captured.length)}.`,
+      );
     } catch (error) {
       // The PAT authenticated in preflight but the upload still failed. A rejected
       // token (e.g. a missing scope) is misconfiguration: advise, stay green. A rate

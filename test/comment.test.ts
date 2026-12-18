@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,6 +8,7 @@ import { postScreenshotComment } from '../src/comment.js';
 import { MAX_ATTACHMENTS, renderedStory } from '../src/gallery.js';
 import type { CapturedStory } from '../src/capture.js';
 import type { PostOptions } from '../src/comment.js';
+import type { RenderedStory } from '../src/gallery.js';
 import type { PrComment } from '../src/stale-galleries.js';
 import type { StoryIndexEntry } from '../src/types.js';
 
@@ -78,9 +79,22 @@ function stories(count: number): StoryIndexEntry[] {
   return Array.from({ length: count }, (_, index) => story(index + 1));
 }
 
-/** One screenshots run. `paired` gives every story a Before render too. */
-function run(count: number, options: Partial<PostOptions> & { paired?: boolean } = {}): void {
-  const { paired = false, ...overrides } = options;
+/** Put a base render on disk, as the `capture-base` step does. */
+function writeBefore(entry: StoryIndexEntry, content: string): RenderedStory {
+  const before = renderedStory(entry, 'before');
+  writeFileSync(join(outputDir, before.file), content);
+  return before;
+}
+
+/**
+ * One screenshots run. `paired` gives every story a Before render too, which differs
+ * from its After except for the first `unchanged` stories.
+ */
+function run(
+  count: number,
+  options: Partial<PostOptions> & { paired?: boolean; unchanged?: number } = {},
+): void {
+  const { paired = false, unchanged = 0, ...overrides } = options;
   commentCalls = 0;
   const captured: CapturedStory[] = stories(count).map((entry) => ({
     story: entry,
@@ -92,7 +106,9 @@ function run(count: number, options: Partial<PostOptions> & { paired?: boolean }
     headSha: 'abcdef1234567890',
     outputDir,
     marker: MARKER,
-    before: paired ? stories(count).map((entry) => renderedStory(entry, 'before')) : [],
+    before: paired
+      ? stories(count).map((entry, index) => writeBefore(entry, index < unchanged ? 'png' : 'old'))
+      : [],
     baseStatus: paired ? 'ok' : 'none',
     ...overrides,
   });
@@ -151,6 +167,51 @@ describe('postScreenshotComment — the attachment limit', () => {
       false,
       true,
     ]);
+  });
+});
+
+describe('postScreenshotComment — unchanged stories', () => {
+  it('uploads only the changed pair and names the rest', () => {
+    run(60, { paired: true, unchanged: 59 });
+    expect(prComments.map((comment) => comment.attached)).toEqual([
+      ['before_story-60.png', 'story-60.png'],
+    ]);
+    expect(prComments[0]?.body).toContain('59 stories unchanged');
+    expect(prComments[0]?.body).not.toContain('story-1.png');
+  });
+
+  it('summarizes the unchanged stories once, on the last comment', () => {
+    run(60, { paired: true, unchanged: 20 });
+    expect(attachedCounts()).toEqual([50, 30]);
+    expect(prComments.map((comment) => comment.body.includes('20 stories unchanged'))).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it('still posts added and removed stories', () => {
+    const removed = writeBefore(story(99), 'png');
+    const kept = writeBefore(story(1), 'png');
+    run(2, { baseStatus: 'ok', before: [kept, removed] });
+    expect(prComments.map((comment) => comment.attached)).toEqual([
+      ['story-2.png', 'before_story-99.png'],
+    ]);
+    expect(prComments[0]?.body).toContain('1 story unchanged');
+  });
+
+  it('replaces the last gallery with one imageless comment when nothing changed', () => {
+    run(60, { paired: true });
+    run(60, { paired: true, unchanged: 60, expiryNote: EXPIRY });
+    expect(attachedCounts(visible())).toEqual([0]);
+    expect(visible()[0]?.body).toContain('No visual changes');
+    expect(visible()[0]?.body).toContain('60 stories unchanged');
+    expect(visible()[0]?.body).toContain(EXPIRY);
+  });
+
+  it.each(['none', 'unavailable'] as const)('posts every story when the base is %s', (status) => {
+    run(3, { paired: true, unchanged: 3, baseStatus: status });
+    expect(attachedCounts()).toEqual([3]);
+    expect(prComments[0]?.body).not.toContain('unchanged');
   });
 });
 

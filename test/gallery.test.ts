@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGalleryBody,
   hasGalleryImages,
+  MAX_UNCHANGED_LIST_LENGTH,
   pairRenders,
   renderedStory,
   splitGallery,
@@ -41,12 +42,20 @@ describe('renderedStory', () => {
 
   it('prefixes the base render so both sides coexist in one output dir', () => {
     const story = rendered('components-button--default', 'before');
-    expect(story.file).toBe('before-components-button--default.png');
+    expect(story.file).toBe('before_components-button--default.png');
     expect(story.alt).toContain('(before)');
   });
 
   it('sanitizes an id that is not filename-safe', () => {
-    expect(rendered('a/b:c', 'after').file).toBe('a-b-c.png');
+    expect(rendered('a/b:c', 'after').file).toMatch(/^a-b-c-[0-9a-f]{8}\.png$/);
+  });
+
+  it('never gives two stories, or two sides, the same file', () => {
+    const files = ['ボタン--a', 'カード--a', 'x', 'before-x'].flatMap((id) => [
+      rendered(id, 'before').file,
+      rendered(id, 'after').file,
+    ]);
+    expect(new Set(files).size).toBe(files.length);
   });
 
   it('strips characters that would break the alt text out of its markdown', () => {
@@ -60,7 +69,7 @@ describe('pairRenders', () => {
   it('pairs the two sides of a story present in both renders', () => {
     const rows = pairRenders([rendered('a', 'after')], [rendered('a', 'before')]);
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.before?.file).toBe('before-a.png');
+    expect(rows[0]?.before?.file).toBe('before_a.png');
     expect(rows[0]?.after?.file).toBe('a.png');
   });
 
@@ -75,7 +84,7 @@ describe('pairRenders', () => {
     const rows = pairRenders([rendered('kept', 'after')], [rendered('gone', 'before')]);
     const goneRow = rows.find((row) => row.id === 'gone');
     expect(goneRow?.after).toBeNull();
-    expect(goneRow?.before?.file).toBe('before-gone.png');
+    expect(goneRow?.before?.file).toBe('before_gone.png');
   });
 
   it('orders head stories first and appends the before-only ones', () => {
@@ -112,7 +121,7 @@ describe('buildGalleryBody', () => {
   it('shows Before and After side by side once the base render is available', () => {
     const body = buildGalleryBody(pair, { marker: MARKER, headSha: SHA, baseStatus: 'ok' });
     expect(body).toContain('| Story | Before | After |');
-    expect(body).toContain('![Components/Button — Default (before)](before-a.png)');
+    expect(body).toContain('![Components/Button — Default (before)](before_a.png)');
     expect(body).toContain('![Components/Button — Default](a.png)');
   });
 
@@ -201,6 +210,58 @@ describe('buildGalleryBody PAT-expiry footer', () => {
   });
 });
 
+describe('buildGalleryBody unchanged summary', () => {
+  const options = { marker: MARKER, headSha: SHA, baseStatus: 'ok' as const };
+  const changed = pairRenders([rendered('a', 'after')], [rendered('a', 'before')]);
+  const row = (id: string, overrides: Partial<StoryIndexEntry>) => ({
+    id,
+    title: overrides.title ?? 'Components/Button',
+    name: overrides.name ?? 'Default',
+    before: rendered(id, 'before', overrides),
+    after: rendered(id, 'after', overrides),
+  });
+
+  it('lists the names by component in a collapsed block below the table', () => {
+    const unchanged = [
+      row('b', { title: 'Card', name: 'Empty' }),
+      row('c', { title: 'List', name: 'Long' }),
+      row('d', { title: 'Card', name: 'Full' }),
+    ];
+    const body = buildGalleryBody(changed, { ...options, unchanged });
+    expect(body).toContain(
+      '|\n\n<details><summary>3 stories unchanged</summary>\n\n- `Card`: `Empty`, `Full`\n- `List`: `Long`\n\n</details>\n\n<sub>',
+    );
+  });
+
+  it('gives only the count when the names would crowd the comment limit', () => {
+    const name = 'x'.repeat(MAX_UNCHANGED_LIST_LENGTH);
+    const body = buildGalleryBody(changed, { ...options, unchanged: [row('b', { name })] });
+    expect(body).toContain('1 story unchanged.');
+    expect(body.length).toBeLessThan(1_000);
+  });
+
+  it('keeps a name literal instead of letting GitHub render it', () => {
+    const unchanged = [row('b', { title: 'A_b', name: 'With <Icon> @someone #12' })];
+    expect(buildGalleryBody(changed, { ...options, unchanged })).toContain(
+      '- `A_b`: `With <Icon> @someone #12`\n',
+    );
+    const ticked = [row('b', { name: 'Has `ticks`' })];
+    expect(buildGalleryBody(changed, { ...options, unchanged: ticked })).toContain(
+      ': `` Has `ticks` ``\n',
+    );
+  });
+
+  it('says so when nothing changed, and when that claim is partial', () => {
+    const unchanged = [row('b', {})];
+    const body = buildGalleryBody([], { ...options, unchanged });
+    expect(body).toContain('No visual changes');
+    expect(body).not.toContain('| Story |');
+    const partial = buildGalleryBody([], { ...options, unchanged, headComplete: false });
+    expect(partial).toContain('Some stories could not be captured.');
+    expect(partial).not.toContain('No visual changes');
+  });
+});
+
 describe('splitGallery', () => {
   const ids = (prefix: string, count: number) =>
     Array.from({ length: count }, (_, index) => `${prefix}${index}`);
@@ -221,7 +282,7 @@ describe('splitGallery', () => {
     const after = renders([...ids('new', 49), 'pair'], 'after');
     const parts = splitGallery(pairRenders(after, [rendered('pair', 'before')]), 'ok');
     expect(sizes(parts)).toEqual([49, 1]);
-    expect(parts[1]?.[0]?.before?.file).toBe('before-pair.png');
+    expect(parts[1]?.[0]?.before?.file).toBe('before_pair.png');
     expect(parts[1]?.[0]?.after?.file).toBe('pair.png');
   });
 

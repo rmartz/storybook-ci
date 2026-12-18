@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { extname, resolve } from 'node:path';
 
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
 
 import { errorMessage } from './lib/error-message.js';
 import { resolveStaticPath } from './lib/static-path.js';
@@ -88,7 +88,10 @@ export async function captureStories(
           .catch(() => {
             // Some stories render outside #storybook-root; continue anyway.
           });
-        const buffer = await page.screenshot({ type: 'png' });
+        await waitForPlay(page, story.id);
+        // Finishes or cancels CSS animations, so a dialog caught mid-transition does
+        // not look like a change between the base render and the head one.
+        const buffer = await page.screenshot({ type: 'png', animations: 'disabled' });
         captured.push({ story, buffer });
       } catch (error) {
         // A story that fails to render is one an agent can fix — count it so the
@@ -105,6 +108,38 @@ export async function captureStories(
   }
 
   return { captured, failed, deadlineHit };
+}
+
+/** Storybook's render phases up to the end of the story's `play` function. */
+const PHASES_BEFORE_PLAYED = ['preparing', 'loading', 'beforeEach', 'rendering', 'playing'];
+
+/**
+ * Wait for the story's `play` function to finish. Without this the screenshot lands
+ * at an arbitrary step of it, so an unchanged story can differ between the two
+ * renders, or a change that only the final state shows can be missed in both.
+ *
+ * The phase is Storybook-internal, so this fails open: no preview object, or a phase
+ * not listed above, counts as finished. Waiting out the timeout instead would cost
+ * every story its full render budget and blow the capture deadline.
+ */
+async function waitForPlay(page: Page, storyId: string): Promise<void> {
+  await page
+    .waitForFunction(
+      (pending) => {
+        const { __STORYBOOK_PREVIEW__: preview } = globalThis as unknown as StorybookWindow;
+        return !pending.includes(preview?.currentRender?.phase ?? '');
+      },
+      PHASES_BEFORE_PLAYED,
+      { timeout: RENDER_TIMEOUT_MS },
+    )
+    .catch(() => {
+      // Capture what is there. Logged, because the story may now differ on every run.
+      console.error(`Play function of ${storyId} still running after ${RENDER_TIMEOUT_MS}ms.`);
+    });
+}
+
+interface StorybookWindow {
+  __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } };
 }
 
 function startStaticServer(staticDir: string, port: number): Promise<Server> {
