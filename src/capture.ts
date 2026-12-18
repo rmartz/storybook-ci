@@ -88,7 +88,7 @@ export async function captureStories(
           .catch(() => {
             // Some stories render outside #storybook-root; continue anyway.
           });
-        await waitForPlay(page);
+        await waitForPlay(page, story.id);
         // Finishes or cancels CSS animations, so a dialog caught mid-transition does
         // not look like a change between the base render and the head one.
         const buffer = await page.screenshot({ type: 'png', animations: 'disabled' });
@@ -122,7 +122,7 @@ const PHASES_BEFORE_PLAYED = ['preparing', 'loading', 'beforeEach', 'rendering',
  * not listed above, counts as finished. Waiting out the timeout instead would cost
  * every story its full render budget and blow the capture deadline.
  */
-async function waitForPlay(page: Page): Promise<void> {
+async function waitForPlay(page: Page, storyId: string): Promise<void> {
   await page
     .waitForFunction(
       (pending) => {
@@ -133,7 +133,8 @@ async function waitForPlay(page: Page): Promise<void> {
       { timeout: RENDER_TIMEOUT_MS },
     )
     .catch(() => {
-      // A play function slower than the render budget: capture what is there.
+      // Capture what is there. Logged, because the story may now differ on every run.
+      console.error(`Play function of ${storyId} still running after ${RENDER_TIMEOUT_MS}ms.`);
     });
 }
 

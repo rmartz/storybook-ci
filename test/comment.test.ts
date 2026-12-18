@@ -9,7 +9,7 @@ import { postScreenshotComment } from '../src/comment.js';
 import { MAX_ATTACHMENTS, renderedStory } from '../src/gallery.js';
 import type { CapturedStory } from '../src/capture.js';
 import type { PostOptions } from '../src/comment.js';
-import type { RenderedStory } from '../src/gallery.js';
+import type { BaseRenderStatus, RenderedStory } from '../src/gallery.js';
 import type { PrComment } from '../src/stale-galleries.js';
 import type { StoryIndexEntry } from '../src/types.js';
 
@@ -231,24 +231,45 @@ describe('postScreenshotComment — cropping', () => {
     return PNG.sync.write(png);
   }
 
-  it('posts a story that only moved, with both sides cropped alike', () => {
+  /** Post one story with the given sides; return the size of each attached image. */
+  function attachedSizes(
+    after: Buffer | null,
+    before: Buffer | null,
+    baseStatus: BaseRenderStatus,
+  ) {
     const entry = story(1);
-    const before = renderedStory(entry, 'before');
-    writeFileSync(join(outputDir, before.file), square(30));
-    postScreenshotComment([{ story: entry, buffer: square(50) }], {
+    const rendered = renderedStory(entry, 'before');
+    if (before) writeFileSync(join(outputDir, rendered.file), before);
+    postScreenshotComment(after ? [{ story: entry, buffer: after }] : [], {
       repo: 'owner/repo',
       prNumber: '7',
       headSha: 'abcdef1234567890',
       outputDir,
       marker: MARKER,
-      before: [before],
-      baseStatus: 'ok',
+      before: before ? [rendered] : [],
+      baseStatus,
     });
-    expect(prComments[0]?.attached).toEqual(['before_story-1.png', 'story-1.png']);
-    for (const file of prComments[0]?.attached ?? []) {
+    return (prComments[0]?.attached ?? []).map((file) => {
       const { width, height } = PNG.sync.read(readFileSync(join(outputDir, file)));
-      expect({ width, height }).toEqual({ width: 62, height: 42 });
-    }
+      return `${file} ${width}x${height}`;
+    });
+  }
+
+  it('posts a story that only moved, with both sides cropped alike', () => {
+    expect(attachedSizes(square(50), square(30), 'ok')).toEqual([
+      'before_story-1.png 62x42',
+      'story-1.png 62x42',
+    ]);
+  });
+
+  it('crops a story with one side to that side', () => {
+    expect(attachedSizes(square(50), null, 'ok')).toEqual(['story-1.png 42x42']);
+    prComments = [];
+    expect(attachedSizes(null, square(30), 'ok')).toEqual(['before_story-1.png 42x42']);
+  });
+
+  it('ignores a Before the gallery does not show', () => {
+    expect(attachedSizes(square(50), square(30), 'unavailable')).toEqual(['story-1.png 42x42']);
   });
 
   it('posts the full screenshot when it cannot be cropped', () => {

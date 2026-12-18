@@ -90,10 +90,15 @@ Folding the install into `build-command` instead would work but pays an uncached
 
 Stories render at the full `viewport`, so responsive layouts behave as they would on
 a page of that size. Each image is then cropped to its content plus a 16 px margin, so
-a small component is not a speck in a mostly empty thumbnail. Only plain background is
-cut: shadows, dialogs and overlays stay, and a story that fills the viewport is posted
-whole. A Before/After pair shares one crop, around the content of both, so the two stay
-aligned and a component that only moved still shows it.
+a small component is not a speck in a mostly empty thumbnail. Only the background is
+cut, taken as the most common colour along the image's edge: shadows, dialogs and
+overlays stay, and a story that fills the viewport is posted whole. A Before/After pair
+shares one crop, around the content of both, so the two stay aligned and a component
+that only moved still shows it.
+
+A component that stretches to its container keeps the full viewport width and loses
+only the empty space below it. Set a narrower `viewport` if its text is too small in
+the gallery.
 
 ## `capture-base` — the Before/After gallery
 
@@ -130,9 +135,9 @@ Four things to know:
   (default `8`) applies only to an After-only run. A consumer that raises
   `capture-deadline-ms` must raise `base-timeout-minutes` too — keep it above **twice**
   `capture-deadline-ms` plus both builds, so a slow render still _fails_ (routed
-  to fix-review) instead of hitting the job timeout and being _cancelled_. Uploading
-  the images comes on top of the capture deadlines, so leave room for it when a PR can
-  change hundreds of stories.
+  to fix-review) instead of hitting the job timeout and being _cancelled_. Cropping
+  and uploading the images come on top of the capture deadlines, so leave room for them
+  when a PR can change hundreds of stories.
 
 ## Secret
 

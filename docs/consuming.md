@@ -80,8 +80,7 @@ goes green **without having exercised the token at all**. See
 
 The workflow renders the PR base alongside its head, so the gallery shows each
 changed story's old and new rendering side by side and summarizes the unchanged
-ones in one line. Set `capture-base: false` for an
-After-only gallery:
+ones in one line. Set `capture-base: false` for an After-only gallery:
 
 ```yaml
 jobs:

@@ -70,6 +70,14 @@ describe('cropToContent', () => {
     expect(sizeOf(dark)).toEqual({ width: 62, height: 42 });
   });
 
+  it.each([
+    ['footer', { x: 0, y: 70, width: WIDTH, height: 30 }, { width: 200, height: 46 }],
+    ['side panel', { x: 150, y: 0, width: 50, height: HEIGHT }, { width: 66, height: 100 }],
+  ])('keeps a plain %s that covers a corner', (_name, rect, size) => {
+    const [cropped] = cropToContent([render(rect)]);
+    expect(sizeOf(cropped)).toEqual(size);
+  });
+
   it('crops a pair with one blank side to the other', () => {
     const [blank] = cropToContent([render(), render({ x: 50, y: 40, width: 30, height: 10 })]);
     expect(sizeOf(blank)).toEqual({ width: 62, height: 42 });

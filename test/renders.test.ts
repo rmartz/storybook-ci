@@ -15,7 +15,7 @@ const ENTRY = {
   id: 'components-button--default',
   title: 'Components/Button',
   name: 'Default',
-  file: 'before-components-button--default.png',
+  file: 'before_components-button--default.png',
   alt: 'Components/Button — Default (before)',
 };
 

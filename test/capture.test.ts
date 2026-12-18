@@ -34,11 +34,13 @@ beforeEach(() => {
   for (const method of Object.values(page)) method.mockReset().mockResolvedValue(undefined);
   page.screenshot.mockResolvedValue(Buffer.from('png'));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   rmSync(staticDir, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function capture() {
@@ -53,6 +55,33 @@ it('settles the play function and CSS animations before the screenshot', async (
   expect(page.waitForFunction.mock.invocationCallOrder[0]).toBeLessThan(
     page.screenshot.mock.invocationCallOrder[0] ?? 0,
   );
+});
+
+// Runs the predicate the browser would, against each state Storybook can be in.
+it.each([
+  ['preparing', false],
+  ['loading', false],
+  ['beforeEach', false],
+  ['rendering', false],
+  ['playing', false],
+  ['played', true],
+  ['completed', true],
+  ['finished', true],
+  ['errored', true],
+  ['a phase we do not know', true],
+])('treats the %s phase as settled: %s', async (phase, settled) => {
+  await capture();
+  const [predicate, pending] = page.waitForFunction.mock.calls[0] ?? [];
+  vi.stubGlobal('__STORYBOOK_PREVIEW__', { currentRender: { phase } });
+  expect(predicate(pending)).toBe(settled);
+});
+
+it('does not wait when Storybook exposes no render', async () => {
+  await capture();
+  const [predicate, pending] = page.waitForFunction.mock.calls[0] ?? [];
+  expect(predicate(pending)).toBe(true);
+  vi.stubGlobal('__STORYBOOK_PREVIEW__', {});
+  expect(predicate(pending)).toBe(true);
 });
 
 it('still captures a story whose play function never finishes', async () => {

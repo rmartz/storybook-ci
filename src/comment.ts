@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { cropToContent } from './crop.js';
 import {
   buildGalleryBody,
   pairRenders,
@@ -9,7 +10,6 @@ import {
   rowAttachments,
   splitGallery,
 } from './gallery.js';
-import { cropToContent } from './crop.js';
 import { errorMessage } from './lib/error-message.js';
 import { writeRenders } from './renders.js';
 import { hideStaleGalleries } from './stale-galleries.js';
@@ -62,8 +62,9 @@ export interface PostOptions {
  *
  * When a base render is present its PNGs are already in `outputDir`, so they are
  * attached alongside the head ones and the gallery gains a Before column. A story
- * whose two PNGs are identical is not uploaded, only named under the table. When that
- * is all of them, one comment without images says so and supersedes the earlier galleries.
+ * whose two PNGs are identical is not uploaded, only named under the table; the rest are
+ * cropped to their content in place. When all are identical, one comment without images
+ * says so and supersedes the earlier galleries.
  *
  * `gh` must be authenticated with `STORYBOOK_SCREENSHOT_PAT` (the user-attachments
  * upload endpoint rejects the Actions `GITHUB_TOKEN` — see docs/authentication.md);
@@ -130,9 +131,12 @@ function cropRow(row: GalleryRow, baseStatus: BaseRenderStatus, outputDir: strin
   const paths = rowAttachments(row, baseStatus).map((story) => join(outputDir, story.file));
   try {
     const cropped = cropToContent(paths.map((path) => readFileSync(path)));
-    for (const [index, image] of cropped.entries()) writeFileSync(paths[index] ?? '', image);
+    for (const [index, path] of paths.entries()) {
+      const image = cropped[index];
+      if (image) writeFileSync(path, image);
+    }
   } catch (error) {
-    console.error(`Could not crop ${row.id}, posting it uncropped: ${errorMessage(error)}`);
+    console.error(`Could not crop ${row.id}: ${errorMessage(error)}`);
   }
 }
 

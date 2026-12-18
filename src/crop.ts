@@ -17,7 +17,7 @@ interface Box {
  * all of them: the Before and After stay aligned and at one scale, and a component that
  * only moved still visibly moves.
  *
- * Only plain background is ever cut, so shadows, dialogs and overlays survive, and a
+ * Only the colour that dominates the image's edge is cut, so shadows, dialogs and overlays survive, and a
  * story that fills the viewport is returned as it is. So are images that cannot share a
  * crop because their sizes differ.
  */
@@ -43,13 +43,10 @@ export function cropToContent(images: Buffer[]): Buffer[] {
   });
 }
 
-/**
- * The smallest box holding every pixel that is not background, or `null` for a blank
- * image. Background is the colour of the bottom-right pixel, the corner a story is least
- * likely to reach. A wrong guess only makes the box too big, never too small.
- */
-function contentBox({ width, height, data }: PNG): Box | null {
-  const background = data.readUInt32LE(data.length - 4);
+/** The smallest box holding every pixel that is not background; `null` if all are. */
+function contentBox(png: PNG): Box | null {
+  const { width, height, data } = png;
+  const background = backgroundOf(png);
   const box: Box = { left: width, top: height, right: 0, bottom: 0 };
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -61,4 +58,25 @@ function contentBox({ width, height, data }: PNG): Box | null {
     }
   }
   return box.right === 0 ? null : box;
+}
+
+/**
+ * The most common colour along the image's edge. A single corner would not do: a plain
+ * footer or side panel covering it would pass for background and be trimmed away.
+ */
+function backgroundOf({ width, height, data }: PNG): number | undefined {
+  const counts = new Map<number, number>();
+  const count = (x: number, y: number) => {
+    const colour = data.readUInt32LE((y * width + x) * 4);
+    counts.set(colour, (counts.get(colour) ?? 0) + 1);
+  };
+  for (let x = 0; x < width; x += 1) {
+    count(x, 0);
+    count(x, height - 1);
+  }
+  for (let y = 0; y < height; y += 1) {
+    count(0, y);
+    count(width - 1, y);
+  }
+  return [...counts].sort(([, a], [, b]) => b - a)[0]?.[0];
 }
