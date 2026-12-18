@@ -67,8 +67,9 @@ function contentBox({ width, height, data }: PNG, background: number): Box | nul
 /**
  * The color of the right and bottom edges if they are one plain color, else `null`.
  * Content usually starts at the top left, so those edges are the likeliest to show the
- * empty page. A header, footer or side panel breaks at least one of them, and then a flat component and the
- * page look alike: guessing wrong would trim the component away, so there is no answer.
+ * empty page. A header, footer or side panel breaks at least one of them, and then a
+ * flat component and the page look alike: guessing wrong would trim the component away,
+ * so there is no answer.
  */
 function backgroundOf({ width, height, data }: PNG): number | null {
   const colorAt = (x: number, y: number) => data.readUInt32LE((y * width + x) * 4);
