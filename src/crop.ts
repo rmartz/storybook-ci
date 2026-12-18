@@ -44,7 +44,8 @@ export function cropToContent(images: Buffer[]): Buffer[] {
   return decoded.map((png) => {
     const cropped = new PNG({ width: right - left, height: bottom - top });
     PNG.bitblt(png, cropped, left, top, cropped.width, cropped.height, 0, 0);
-    return PNG.sync.write(cropped);
+    // pngjs's default strategy can make a crop full of text larger than the original.
+    return PNG.sync.write(cropped, { deflateStrategy: 0 });
   });
 }
 
@@ -65,8 +66,8 @@ function contentBox({ width, height, data }: PNG, background: number): Box | nul
 
 /**
  * The color of the right and bottom edges if they are one plain color, else `null`.
- * Stories start at the top left, so those edges are where the empty page shows. A header,
- * footer or side panel breaks at least one of them, and then a flat component and the
+ * Content usually starts at the top left, so those edges are the likeliest to show the
+ * empty page. A header, footer or side panel breaks at least one of them, and then a flat component and the
  * page look alike: guessing wrong would trim the component away, so there is no answer.
  */
 function backgroundOf({ width, height, data }: PNG): number | null {

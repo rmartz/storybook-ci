@@ -84,7 +84,7 @@ export function postScreenshotComment(captured: CapturedStory[], options: PostOp
       `Left ${unchanged.length} unchanged of ${captured.length} captured out of the gallery.`,
     );
 
-  // After the comparison: cropping first would make a story that only moved look unchanged.
+  // After the comparison, so unchanged stories are not decoded and cropped for nothing.
   for (const row of changed) cropRow(row, baseStatus, options.outputDir);
 
   const bodyPath = `${options.outputDir}/comment-body.md`;
