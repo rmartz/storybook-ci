@@ -174,7 +174,7 @@ describe('postScreenshotComment — unchanged stories', () => {
   it('uploads only the changed pair and names the rest', () => {
     run(60, { paired: true, unchanged: 59 });
     expect(prComments.map((comment) => comment.attached)).toEqual([
-      ['before-story-60.png', 'story-60.png'],
+      ['before_story-60.png', 'story-60.png'],
     ]);
     expect(prComments[0]?.body).toContain('59 stories unchanged');
     expect(prComments[0]?.body).not.toContain('story-1.png');
@@ -194,7 +194,7 @@ describe('postScreenshotComment — unchanged stories', () => {
     const kept = writeBefore(story(1), 'png');
     run(2, { baseStatus: 'ok', before: [kept, removed] });
     expect(prComments.map((comment) => comment.attached)).toEqual([
-      ['story-2.png', 'before-story-99.png'],
+      ['story-2.png', 'before_story-99.png'],
     ]);
     expect(prComments[0]?.body).toContain('1 story unchanged');
   });

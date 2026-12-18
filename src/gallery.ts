@@ -6,6 +6,8 @@
  * (asymmetric sets, a failed base render) — is unit-tested rather than only
  * exercised in CI.
  */
+import { createHash } from 'node:crypto';
+
 import type { StoryIndexEntry } from './types.js';
 
 /** Which render a PNG came from. The base render is the "before" side. */
@@ -74,24 +76,35 @@ export const MAX_ATTACHMENTS = 50;
  */
 export const MAX_UNCHANGED_LIST_LENGTH = 30_000;
 
-const BEFORE_PREFIX = 'before-';
+const BEFORE_PREFIX = 'before_';
 const NOT_CAPTURED = '_not captured_';
 
 /**
  * Filename + alt text for one captured story. Both sides land in the same output
  * dir (so every `gh --attach` call runs from one cwd), so the base side carries a
- * prefix to keep the two PNGs of a story distinct.
+ * prefix to keep the two PNGs of a story distinct. The underscore in it is what
+ * `fileId` can never produce, so no story's After can land on another's Before.
  */
 export function renderedStory(story: StoryIndexEntry, side: GallerySide): RenderedStory {
-  const safeId = story.id.replace(/[^a-zA-Z0-9-]/g, '-');
   const suffix = side === 'before' ? ' (before)' : '';
   return {
     id: story.id,
     title: story.title,
     name: story.name,
-    file: `${side === 'before' ? BEFORE_PREFIX : ''}${safeId}.png`,
+    file: `${side === 'before' ? BEFORE_PREFIX : ''}${fileId(story.id)}.png`,
     alt: `${story.title} — ${story.name}${suffix}`.replace(/[#\n\r]/g, ' ').trim(),
   };
+}
+
+/**
+ * A filename-safe form of a story id. An id that needed sanitizing also gets a hash,
+ * because ids that differ only in the replaced characters (two titles in a non-Latin
+ * script) would otherwise share a file, and be compared by each other's image.
+ */
+function fileId(id: string): string {
+  const safe = id.replace(/[^a-zA-Z0-9-]/g, '-');
+  if (safe === id) return id;
+  return `${safe}-${createHash('sha256').update(id).digest('hex').slice(0, 8)}`;
 }
 
 /**
@@ -218,9 +231,10 @@ function galleryContent(rows: GalleryRow[], options: GalleryBodyOptions): string
 }
 
 function noChanges(options: GalleryBodyOptions): string {
-  const message = 'No visual changes: every story captured looks the same as on the PR base.';
-  const incomplete = options.baseComplete === false || options.headComplete === false;
-  return incomplete ? `${message} Some stories could not be captured.` : message;
+  if (options.baseComplete === false || options.headComplete === false) {
+    return '⚠️ Some stories could not be captured. The others look the same as on the PR base.';
+  }
+  return 'No visual changes: every screenshot is the same as on the PR base.';
 }
 
 /** One line with the count, expanding to the story names grouped by component. */
@@ -231,11 +245,21 @@ function unchangedSummary(rows: GalleryRow[]): string {
     namesByTitle.set(row.title, [...(namesByTitle.get(row.title) ?? []), row.name]);
   }
   const list = [...namesByTitle]
-    .map(([title, names]) => `- **${title}** — ${names.join(', ')}`)
+    .map(
+      ([title, names]) =>
+        `- **${escapeMarkdown(title)}** — ${names.map(escapeMarkdown).join(', ')}`,
+    )
     .join('\n');
   if (list.length > MAX_UNCHANGED_LIST_LENGTH) return `${count}.`;
   // The blank line after <summary> is what makes GitHub render the list as markdown.
   return `<details><summary>${count}</summary>\n\n${list}\n\n</details>`;
+}
+
+/** Keep a story name literal: no HTML tag, mention, issue link or emphasis. */
+function escapeMarkdown(text: string): string {
+  return text
+    .replace(/[&<@#]/g, (char) => `&#${char.charCodeAt(0)};`)
+    .replace(/[\\*_`[\]]/g, '\\$&');
 }
 
 function singleTable(rows: GalleryRow[]): string {
