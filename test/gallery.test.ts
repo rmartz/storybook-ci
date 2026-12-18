@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGalleryBody,
   hasGalleryImages,
+  MAX_UNCHANGED_LIST_LENGTH,
   pairRenders,
   renderedStory,
   splitGallery,
@@ -197,6 +198,48 @@ describe('buildGalleryBody PAT-expiry footer', () => {
     const options = { marker: MARKER, headSha: SHA, baseStatus: 'none' as const };
     expect(buildGalleryBody(single, { ...options, expiryNote: '' })).toBe(
       buildGalleryBody(single, options),
+    );
+  });
+});
+
+describe('buildGalleryBody unchanged summary', () => {
+  const options = { marker: MARKER, headSha: SHA, baseStatus: 'ok' as const };
+  const changed = pairRenders([rendered('a', 'after')], [rendered('a', 'before')]);
+  const row = (id: string, overrides: Partial<StoryIndexEntry>) => ({
+    id,
+    title: overrides.title ?? 'Components/Button',
+    name: overrides.name ?? 'Default',
+    before: rendered(id, 'before', overrides),
+    after: rendered(id, 'after', overrides),
+  });
+
+  it('lists the names by component in a collapsed block below the table', () => {
+    const unchanged = [
+      row('b', { title: 'Card', name: 'Empty' }),
+      row('c', { title: 'List', name: 'Long' }),
+      row('d', { title: 'Card', name: 'Full' }),
+    ];
+    const body = buildGalleryBody(changed, { ...options, unchanged });
+    expect(body).toContain(
+      '|\n\n<details><summary>3 stories unchanged</summary>\n\n- **Card** — Empty, Full\n- **List** — Long\n\n</details>\n\n<sub>',
+    );
+  });
+
+  it('gives only the count when the names would crowd the comment limit', () => {
+    const name = 'x'.repeat(MAX_UNCHANGED_LIST_LENGTH);
+    const body = buildGalleryBody(changed, { ...options, unchanged: [row('b', { name })] });
+    expect(body).toContain('1 story unchanged.');
+    expect(body.length).toBeLessThan(1_000);
+  });
+
+  it('says so when nothing changed, and when that claim is partial', () => {
+    const unchanged = [row('b', {})];
+    const body = buildGalleryBody([], { ...options, unchanged });
+    expect(body).toContain('No visual changes');
+    expect(body).not.toContain('| Story |');
+    expect(body).not.toContain('could not be captured');
+    expect(buildGalleryBody([], { ...options, unchanged, headComplete: false })).toContain(
+      'Some stories could not be captured.',
     );
   });
 });

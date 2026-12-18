@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Change filtering
-description: How storybook-ci maps a PR's changed files to the stories that get screenshotted — the resolver modes, the precedence rules, and the residual coverage gap of each mode.
+description: How storybook-ci maps a PR's changed files to the stories that get screenshotted — the resolver modes, the precedence rules, the residual coverage gap of each mode — and how unchanged stories are then left out of the gallery.
 tags: [storybook, ci, screenshots, resolver]
 ---
 
@@ -49,6 +49,23 @@ co-located component edited without its story — without the cost or complexity
 a full dependency graph. Repos with many shared/presentational components that are
 imported across directories should be aware of colocation's gap and consider
 `all` for smaller Storybooks.
+
+## Unchanged stories are left out
+
+The resolver picks what to **capture**, and it over-selects on purpose: most
+stories next to a changed component render exactly as before. With `capture-base`
+on, the gallery then compares each story's two PNGs and posts only the ones that
+differ, plus stories added or removed in the PR. The rest are named in one
+collapsed line. Without a usable Before render there is nothing to compare, so
+every captured story is posted.
+
+The comparison is exact, with no tolerance setting. The same Chromium encodes both
+PNGs on the same runner, so an unchanged story is byte-identical. A tolerance would
+hide real changes: adding a `$` to a label has changed as few as 86 pixels, while
+a menu caught mid-animation differed by thousands. Noise is removed at the source
+instead, by finishing or cancelling CSS animations before each screenshot. A story
+that still differs between identical builds (JavaScript-driven animation, the
+current time, random data) shows up as changed until the story is made deterministic.
 
 ## `import-graph` is reserved, not yet implemented
 

@@ -88,7 +88,9 @@ export async function captureStories(
           .catch(() => {
             // Some stories render outside #storybook-root; continue anyway.
           });
-        const buffer = await page.screenshot({ type: 'png' });
+        // Finishes or cancels CSS animations, so a dialog caught mid-transition does
+        // not look like a change between the base render and the head one.
+        const buffer = await page.screenshot({ type: 'png', animations: 'disabled' });
         captured.push({ story, buffer });
       } catch (error) {
         // A story that fails to render is one an agent can fix — count it so the

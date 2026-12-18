@@ -79,7 +79,8 @@ goes green **without having exercised the token at all**. See
 ### Before/After (default)
 
 The workflow renders the PR base alongside its head, so the gallery shows each
-story's old and new rendering side by side. Set `capture-base: false` for an
+changed story's old and new rendering side by side and summarizes the unchanged
+ones in one line. Set `capture-base: false` for an
 After-only gallery:
 
 ```yaml

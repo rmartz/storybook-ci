@@ -22,7 +22,8 @@ concerns behind two reusable workflows a consuming repo pins by SHA:
    earlier ones as outdated, so one stays expanded. A gallery of more than 50
    images is [split over several comments](#galleries-over-50-images-screenshots).
    By default (`capture-base`) the gallery renders the PR base too, Before and
-   After side by side.
+   After side by side, and leaves out the stories that
+   [did not change](change-filtering.md#unchanged-stories-are-left-out).
 
 The goal is that a repo adopts all three with a handful of caller lines, and the
 subtle operational reasoning — concurrency, fail-vs-cancel, deadlines, fork
@@ -87,7 +88,8 @@ review posted in between makes it start a new comment anyway.
 `gh` accepts at most 50 `--attach` values per command, so a gallery with more
 images than that is posted as several comments, titled `part 1 of 3` and so on.
 A story's Before and After always share a comment. Each part leads with the
-`comment-marker`; a PAT-expiry warning appears once, on the last part.
+`comment-marker`; a PAT-expiry warning and the list of unchanged stories appear
+once, on the last part.
 
 Earlier galleries are hidden only after the last part is posted, and all of their
 comments are hidden, whether this run needed more comments or fewer. If a part

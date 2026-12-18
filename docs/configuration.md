@@ -102,12 +102,16 @@ jobs:
       capture-base: false
 ```
 
-Three things to know:
+Four things to know:
 
 - **It is best-effort.** The base render happens in a detached worktree at the
   merge base, with its own install and Storybook build. Any failure along that
   path degrades the comment to After-only (with a note saying so) and never
   costs the PR its head screenshots.
+- **Only changed stories are posted.** A story whose two renders are identical is
+  left out and named in a collapsed "N stories unchanged" line. When nothing
+  changed, a single comment says so. See
+  [change filtering](change-filtering.md#unchanged-stories-are-left-out).
 - **Asymmetric sets are normal.** A story added in the PR has no Before and one
   deleted in the PR has no After; both still get a row, labelled. When a render
   did not finish, the empty cell reads `not captured` rather than claiming the

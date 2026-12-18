@@ -60,10 +60,19 @@ export interface GalleryBodyOptions {
   expiryNote?: string;
   /** Which comment of a split gallery this is. Unset when one comment holds it all. */
   part?: { number: number; total: number };
+  /** Rows left out because both renders match, summarized under the table. */
+  unchanged?: GalleryRow[];
 }
 
 /** The most `--attach` values `gh` accepts in one command. */
 export const MAX_ATTACHMENTS = 50;
+
+/**
+ * Longest list of unchanged stories a comment spells out. GitHub rejects a comment
+ * over 65,536 characters, and a capture of a whole large Storybook could get there
+ * on story names alone; past this the summary gives only the count.
+ */
+export const MAX_UNCHANGED_LIST_LENGTH = 30_000;
 
 const BEFORE_PREFIX = 'before-';
 const NOT_CAPTURED = '_not captured_';
@@ -106,6 +115,30 @@ export function pairRenders(after: RenderedStory[], before: RenderedStory[]): Ga
     rows.push({ id: story.id, title: story.title, name: story.name, before: story, after: null });
   }
   return rows;
+}
+
+/**
+ * Separate the rows worth a reviewer's time from those whose two renders match.
+ * Only a row with both sides can be unchanged: a story with one side was added,
+ * removed or not captured, which the gallery must still show. Comparing the images
+ * is the caller's job, to keep this module free of I/O.
+ */
+export function partitionUnchanged(
+  rows: GalleryRow[],
+  baseStatus: BaseRenderStatus,
+  rendersMatch: (before: RenderedStory, after: RenderedStory) => boolean,
+): { changed: GalleryRow[]; unchanged: GalleryRow[] } {
+  const changed: GalleryRow[] = [];
+  const unchanged: GalleryRow[] = [];
+  for (const row of rows) {
+    const isUnchanged =
+      baseStatus === 'ok' &&
+      row.before !== null &&
+      row.after !== null &&
+      rendersMatch(row.before, row.after);
+    (isUnchanged ? unchanged : changed).push(row);
+  }
+  return { changed, unchanged };
 }
 
 /**
@@ -169,13 +202,40 @@ export function buildGalleryBody(rows: GalleryRow[], options: GalleryBodyOptions
       : `<sub>Generated from commit ${shortSha}</sub>`;
   // Blank lines on both sides, or the blockquote absorbs its neighbours.
   const expiry = options.expiryNote ? `${options.expiryNote}\n\n` : '';
+  const unchanged = options.unchanged?.length ? `${unchangedSummary(options.unchanged)}\n\n` : '';
 
   return `${options.marker}
 ## 📸 Storybook Screenshots${part}
 ${note}
-${options.baseStatus === 'ok' ? pairedTable(rows, options) : singleTable(rows)}
+${galleryContent(rows, options)}
 
-${expiry}${footer}`;
+${unchanged}${expiry}${footer}`;
+}
+
+function galleryContent(rows: GalleryRow[], options: GalleryBodyOptions): string {
+  if (rows.length === 0) return noChanges(options);
+  return options.baseStatus === 'ok' ? pairedTable(rows, options) : singleTable(rows);
+}
+
+function noChanges(options: GalleryBodyOptions): string {
+  const message = 'No visual changes: every story captured looks the same as on the PR base.';
+  const incomplete = options.baseComplete === false || options.headComplete === false;
+  return incomplete ? `${message} Some stories could not be captured.` : message;
+}
+
+/** One line with the count, expanding to the story names grouped by component. */
+function unchangedSummary(rows: GalleryRow[]): string {
+  const count = `${rows.length} ${rows.length === 1 ? 'story' : 'stories'} unchanged`;
+  const namesByTitle = new Map<string, string[]>();
+  for (const row of rows) {
+    namesByTitle.set(row.title, [...(namesByTitle.get(row.title) ?? []), row.name]);
+  }
+  const list = [...namesByTitle]
+    .map(([title, names]) => `- **${title}** — ${names.join(', ')}`)
+    .join('\n');
+  if (list.length > MAX_UNCHANGED_LIST_LENGTH) return `${count}.`;
+  // The blank line after <summary> is what makes GitHub render the list as markdown.
+  return `<details><summary>${count}</summary>\n\n${list}\n\n</details>`;
 }
 
 function singleTable(rows: GalleryRow[]): string {

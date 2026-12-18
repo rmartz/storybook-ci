@@ -1,7 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { buildGalleryBody, pairRenders, rowAttachments, splitGallery } from './gallery.js';
+import {
+  buildGalleryBody,
+  pairRenders,
+  partitionUnchanged,
+  rowAttachments,
+  splitGallery,
+} from './gallery.js';
 import { writeRenders } from './renders.js';
 import { hideStaleGalleries } from './stale-galleries.js';
 import type { CapturedStory } from './capture.js';
@@ -52,7 +59,9 @@ export interface PostOptions {
  * images: once one file has uploaded, `gh` posts the comment before it exits non-zero.
  *
  * When a base render is present its PNGs are already in `outputDir`, so they are
- * attached alongside the head ones and the gallery gains a Before column.
+ * attached alongside the head ones and the gallery gains a Before column. A story
+ * whose two PNGs are identical is not uploaded, only named under the table. When that
+ * is all of them, one comment without images says so and supersedes the earlier galleries.
  *
  * `gh` must be authenticated with `STORYBOOK_SCREENSHOT_PAT` (the user-attachments
  * upload endpoint rejects the Actions `GITHUB_TOKEN` — see docs/authentication.md);
@@ -60,11 +69,21 @@ export interface PostOptions {
  */
 export function postScreenshotComment(captured: CapturedStory[], options: PostOptions): void {
   const after = writeRenders(captured, options.outputDir, 'after');
-  const rows = pairRenders(after, options.before ?? []);
   const baseStatus = options.baseStatus ?? 'none';
+  const { changed, unchanged } = partitionUnchanged(
+    pairRenders(after, options.before ?? []),
+    baseStatus,
+    (before, head) =>
+      sameFile(join(options.outputDir, before.file), join(options.outputDir, head.file)),
+  );
+  if (unchanged.length > 0)
+    console.log(
+      `Left ${unchanged.length} unchanged of ${captured.length} captured out of the gallery.`,
+    );
 
   const bodyPath = `${options.outputDir}/comment-body.md`;
-  const parts = splitGallery(rows, baseStatus);
+  const parts = splitGallery(changed, baseStatus);
+  if (parts.length === 0 && unchanged.length > 0) parts.push([]);
   // Posting nothing supersedes nothing: leave the previous gallery visible.
   if (parts.length === 0) return;
   for (const [index, partRows] of parts.entries()) {
@@ -78,8 +97,9 @@ export function postScreenshotComment(captured: CapturedStory[], options: PostOp
         baseStatus,
         baseComplete: options.baseComplete,
         headComplete: options.headComplete,
-        // One warning per gallery, at its end, however many comments it spans.
+        // Once per gallery, at its end, however many comments it spans.
         expiryNote: isLast ? options.expiryNote : undefined,
+        unchanged: isLast ? unchanged : undefined,
         part: part.total > 1 ? part : undefined,
       }),
       'utf8',
@@ -89,6 +109,15 @@ export function postScreenshotComment(captured: CapturedStory[], options: PostOp
   }
 
   hideStaleGalleries(options.repo, options.prNumber, options.marker, parts.length);
+}
+
+/**
+ * Exact, with no tolerance: the same Chromium encodes both PNGs, so equal pixels are
+ * equal bytes, and a real one-character change is smaller than much of the rendering
+ * noise a tolerance would be there to absorb (see docs/change-filtering.md).
+ */
+function sameFile(a: string, b: string): boolean {
+  return readFileSync(a).equals(readFileSync(b));
 }
 
 /** Post one gallery comment, uploading the PNGs its rows show. */
