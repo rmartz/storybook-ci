@@ -9,6 +9,8 @@ import {
   rowAttachments,
   splitGallery,
 } from './gallery.js';
+import { cropToContent } from './crop.js';
+import { errorMessage } from './lib/error-message.js';
 import { writeRenders } from './renders.js';
 import { hideStaleGalleries } from './stale-galleries.js';
 import type { CapturedStory } from './capture.js';
@@ -81,6 +83,9 @@ export function postScreenshotComment(captured: CapturedStory[], options: PostOp
       `Left ${unchanged.length} unchanged of ${captured.length} captured out of the gallery.`,
     );
 
+  // After the comparison: cropping first would make a story that only moved look unchanged.
+  for (const row of changed) cropRow(row, baseStatus, options.outputDir);
+
   const bodyPath = `${options.outputDir}/comment-body.md`;
   const parts = splitGallery(changed, baseStatus);
   if (parts.length === 0 && unchanged.length > 0) parts.push([]);
@@ -118,6 +123,17 @@ export function postScreenshotComment(captured: CapturedStory[], options: PostOp
  */
 function sameFile(a: string, b: string): boolean {
   return readFileSync(a).equals(readFileSync(b));
+}
+
+/** Crop a row's PNGs in place. Cosmetic, so a failure keeps the full screenshots. */
+function cropRow(row: GalleryRow, baseStatus: BaseRenderStatus, outputDir: string): void {
+  const paths = rowAttachments(row, baseStatus).map((story) => join(outputDir, story.file));
+  try {
+    const cropped = cropToContent(paths.map((path) => readFileSync(path)));
+    for (const [index, image] of cropped.entries()) writeFileSync(paths[index] ?? '', image);
+  } catch (error) {
+    console.error(`Could not crop ${row.id}, posting it uncropped: ${errorMessage(error)}`);
+  }
 }
 
 /** Post one gallery comment, uploading the PNGs its rows show. */

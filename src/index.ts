@@ -6,6 +6,7 @@
 export { resolveStories } from './resolve-stories.js';
 export { captureStories } from './capture.js';
 export { postScreenshotComment } from './comment.js';
+export { cropToContent } from './crop.js';
 export {
   buildGalleryBody,
   pairRenders,

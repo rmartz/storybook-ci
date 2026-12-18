@@ -76,7 +76,7 @@ Folding the install into `build-command` instead would work but pays an uncached
 | `component-globs`         | `src/**/*.@(ts\|tsx)`                | UI files that gate/resolve (see [change-filtering.md](change-filtering.md)). |
 | `storybook-config-globs`  | `.storybook/**`                      | Files whose change forces a full capture.                                    |
 | `screenshot-resolver`     | `colocation`                         | `colocation` \| `changed-stories-only` \| `all` \| `import-graph`.           |
-| `viewport`                | `1280x720`                           | Capture size (`WIDTHxHEIGHT`).                                               |
+| `viewport`                | `1280x720`                           | Render size (`WIDTHxHEIGHT`); images are then cropped to their content.      |
 | `browser`                 | `chromium`                           | Playwright browser to install/cache.                                         |
 | `capture-base`            | `true`                               | Also render the PR base and post Before/After (see below).                   |
 | `capture-deadline-ms`     | `240000`                             | Per-render fail-not-cancel budget (keep below the job timeout).              |
@@ -85,6 +85,15 @@ Folding the install into `build-command` instead would work but pays an uncached
 | `comment-marker`          | `<!-- storybook-screenshots-bot -->` | Tags each gallery comment so earlier ones are hidden when a new one posts.   |
 | `gh-version`              | `2.99.0`                             | Exact `gh` version to install for `--attach` support.                        |
 | `pat-expiry-warning-days` | `14`                                 | Warn on the gallery when the PAT expires within this many days.              |
+
+## Cropping
+
+Stories render at the full `viewport`, so responsive layouts behave as they would on
+a page of that size. Each image is then cropped to its content plus a 16 px margin, so
+a small component is not a speck in a mostly empty thumbnail. Only plain background is
+cut: shadows, dialogs and overlays stay, and a story that fills the viewport is posted
+whole. A Before/After pair shares one crop, around the content of both, so the two stay
+aligned and a component that only moved still shows it.
 
 ## `capture-base` — the Before/After gallery
 

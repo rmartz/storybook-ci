@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { postScreenshotComment } from '../src/comment.js';
@@ -129,6 +130,8 @@ beforeEach(() => {
   postsBeforeFailing = false;
   execFileSync.mockReset().mockImplementation(fakeGh);
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  // The stand-in images are not PNGs, so cropping them fails and is reported.
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
@@ -212,6 +215,46 @@ describe('postScreenshotComment — unchanged stories', () => {
     run(3, { paired: true, unchanged: 3, baseStatus: status });
     expect(attachedCounts()).toEqual([3]);
     expect(prComments[0]?.body).not.toContain('unchanged');
+  });
+});
+
+describe('postScreenshotComment — cropping', () => {
+  /** A 100x100 white render with a black 10x10 square whose left edge is at `x`. */
+  function square(x: number): Buffer {
+    const png = new PNG({ width: 100, height: 100 });
+    png.data.fill(0xff);
+    for (let row = 40; row < 50; row += 1) {
+      for (let column = x; column < x + 10; column += 1) {
+        png.data.fill(0, (row * 100 + column) * 4, (row * 100 + column) * 4 + 3);
+      }
+    }
+    return PNG.sync.write(png);
+  }
+
+  it('posts a story that only moved, with both sides cropped alike', () => {
+    const entry = story(1);
+    const before = renderedStory(entry, 'before');
+    writeFileSync(join(outputDir, before.file), square(30));
+    postScreenshotComment([{ story: entry, buffer: square(50) }], {
+      repo: 'owner/repo',
+      prNumber: '7',
+      headSha: 'abcdef1234567890',
+      outputDir,
+      marker: MARKER,
+      before: [before],
+      baseStatus: 'ok',
+    });
+    expect(prComments[0]?.attached).toEqual(['before_story-1.png', 'story-1.png']);
+    for (const file of prComments[0]?.attached ?? []) {
+      const { width, height } = PNG.sync.read(readFileSync(join(outputDir, file)));
+      expect({ width, height }).toEqual({ width: 62, height: 42 });
+    }
+  });
+
+  it('posts the full screenshot when it cannot be cropped', () => {
+    run(1);
+    expect(attachedCounts()).toEqual([1]);
+    expect(readFileSync(join(outputDir, 'story-1.png'), 'utf8')).toBe('png');
   });
 });
 

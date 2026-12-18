@@ -72,8 +72,8 @@ Two limits remain:
 - A story that differs between identical builds (JavaScript-driven animation, the
   current time, random data, late-loading content) shows up as changed until the
   story is made deterministic.
-- Only the `viewport` is captured, so a change below the fold of a tall story counts
-  as unchanged. Raise the `viewport` input if your stories are taller.
+- Only the `viewport` is compared (before [cropping](configuration.md#cropping)), so a
+  change below the fold of a tall story counts as unchanged. Raise the `viewport` input if your stories are taller.
 
 ## `import-graph` is reserved, not yet implemented
 
