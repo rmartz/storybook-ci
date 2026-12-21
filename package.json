@@ -52,7 +52,7 @@
   },
   "dependencies": {
     "picomatch": "^4.0.2",
-    "playwright": "^1.66.0",
+    "playwright": "^1.66.1",
     "pngjs": "^7.0.0"
   }
 }
